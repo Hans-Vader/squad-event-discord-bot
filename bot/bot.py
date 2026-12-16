@@ -50,9 +50,11 @@ from utils import (
     consolidate_all_player_squads, _player_move, _squad_number_key, _get_member_roles,
     build_event_ics, _ics_slug,
     infantry_size_options, MAX_SQUAD_PLAYERS, _max_squads_for_type, _promote_rep_waitlist,
+    RefitResult, refit_after_edit,
 )
 from capacity import (migrate_event_capacity, recalc_seats, player_seats, format_infantry_layout,
-                      large_squads, parse_large_squads, format_large_squads, large_squads_error)
+                      large_squads, parse_large_squads, format_large_squads, large_squads_error,
+                      capacity_config, REFIT_KEYS)
 from i18n import t, SUPPORTED_LANGUAGES, get_language_name
 
 # ---------------------------------------------------------------------------
@@ -186,8 +188,10 @@ class EditTarget:
     def overview_embed(self, obj, lang, updated_note=None):
         raise NotImplementedError
 
-    async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name):
-        """Persist one edit. Returns ("ok", payload) | ("gone", None) | ("error", text)."""
+    async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
+                      confirmed=False):
+        """Persist one edit. Returns ("ok", payload) | ("gone", None) | ("error", text)
+        | ("confirm", summary_text) — the last one saved nothing."""
         raise NotImplementedError
 
     def finish_text(self, guild_id, channel_id, db_id, lang):
@@ -209,8 +213,10 @@ class EventEditTarget(EditTarget):
     def overview_embed(self, obj, lang, updated_note=None):
         return _build_edit_main_embed(obj, lang, updated_note=updated_note)
 
-    async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name):
-        return await _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang, editor_name)
+    async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
+                      confirmed=False):
+        return await _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang,
+                                         editor_name, confirmed=confirmed)
 
     def finish_text(self, guild_id, channel_id, db_id, lang):
         text = t("edit.finished", lang)
@@ -234,7 +240,8 @@ class GuildEditTarget(EditTarget):
     def overview_embed(self, obj, lang, updated_note=None):
         return _build_guild_main_embed(obj, lang, updated_note=updated_note)
 
-    async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name):
+    async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
+                      confirmed=False):
         return await _persist_guild_edit(guild_id, prop, new_value, lang, editor_name)
 
     def finish_text(self, guild_id, channel_id, db_id, lang):
@@ -4354,18 +4361,9 @@ def _apply_property_change(event, key, vtype, special, new_value, lang):
 
     When ok is False the caller must NOT save — error_text is a ready-to-send,
     localized message. Carries over every invariant from the old edit loop
-    (vehicle/heli disable guard, registration-start special cases, slot
-    recalculation, recurrence-fits check) and fixes the crash where the old
+    (registration-start special cases, slot recalculation, recurrence-fits check) and fixes the crash where the old
     code referenced an undefined `dm_channel`.
     """
-    if key in ("max_vehicle_squads", "max_heli_squads") and new_value == 0:
-        type_key = "vehicle" if key == "max_vehicle_squads" else "heli"
-        has_squads = any(s.get("type") == type_key for s in event.get("squads", {}).values())
-        has_wl = bool(event.get(f"{type_key}_waitlist", []))
-        if has_squads or has_wl:
-            return False, t("edit.cannot_disable_type_with_entries", lang,
-                            type=t(f"embed.type_{type_key}", lang))
-
     if (key in ("infantry_squad_size", "vehicle_squad_size", "heli_squad_size")
             and new_value > MAX_SQUAD_PLAYERS):
         return False, t("edit.squad_size_max", lang, max=MAX_SQUAD_PLAYERS)
@@ -4681,23 +4679,35 @@ async def _reshow_overview_dm(user_id, guild_id, channel_id, db_id, lang, note=N
 
 # ── Persist + apply ────────────────────────────────────────────────────────
 
-async def _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang, editor_name):
+async def _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
+                              confirmed=False):
     """Validate + save one property edit under the guild lock.
 
-    Returns ("ok", recalc_slots_or_None) | ("gone", None) | ("error", text).
-    On success also refreshes the public event display and writes a log line.
+    Returns ("ok", recalc_slots_or_None) | ("gone", None) | ("error", text)
+    | ("confirm", summary_text). A size/count edit re-fits squads and waitlists;
+    when that would move or remove seated people and `confirmed` is False,
+    nothing is saved and "confirm" comes back. The confirmed call re-applies the
+    edit against the CURRENT state, never the one the summary was shown for.
+    On success also refreshes the public event display, writes a log line and
+    notifies the affected people.
     """
     num, key, label_key, vtype, special = prop
     lock = _get_guild_lock(guild_id)
     recalc_value = None
     event_name = None
+    result = None
     async with lock:
         event, user_assignments, _ = _get_event_by_dbid(guild_id, db_id)
         if not event:
             return "gone", None
+        before = capacity_config(event)
         ok, err_text = _apply_property_change(event, key, vtype, special, new_value, lang)
         if not ok:
             return "error", err_text
+        if key in REFIT_KEYS:
+            result = refit_after_edit(event, user_assignments, before)
+            if result.needs_confirmation and not confirmed:
+                return "confirm", _refit_summary_text(result, lang)
         save_event(db_id, event, user_assignments)
         if special == "recalc_slots":
             recalc_value = event.get("max_player_slots")
@@ -4709,7 +4719,74 @@ async def _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang
             t("log.event_edited", lang, user=editor_name,
               property=t(label_key, lang), name=event_name),
             guild=guild)
+    if result and (result.removed_squads or result.moved or result.waitlisted or result.promoted):
+        await _notify_refit(guild, guild_id, channel_id, event, user_assignments, result, lang,
+                            user=editor_name, prop_label=t(label_key, lang))
     return "ok", recalc_value
+
+
+def _refit_summary_text(result: RefitResult, lang: str) -> str:
+    """Confirm-prompt text: removed squads, a move count, waitlisted names (max 10)."""
+    def squad_label(raw):
+        prefix, _, number = raw.rpartition(" ")
+        key = f"squad.label_{prefix.lower()}"
+        return f"{t(key, lang)} {number}" if number.isdigit() and prefix.lower() in SQUAD_TYPES else raw
+
+    lines = []
+    if result.removed_squads:
+        lines.append(t("edit.refit_removed", lang,
+                       names=", ".join(squad_label(n) for n in result.removed_squads)))
+    if result.moved:
+        lines.append(t("edit.refit_moved", lang, count=len(result.moved)))
+    if result.waitlisted:
+        names = [w[1] for w in result.waitlisted]
+        shown = ", ".join(names[:10])
+        if len(names) > 10:
+            shown += f" +{len(names) - 10}"
+        lines.append(t("edit.refit_waitlisted", lang, names=shown))
+    return "\n".join(lines)
+
+
+async def _notify_refit(guild, guild_id, channel_id, event, user_assignments, result, lang,
+                        user="", prop_label=""):
+    """DM everyone a re-fit displaced or promoted and write one log line. Never raises."""
+    link = _build_event_message_link(event, channel_id, guild_id)
+    suffix = f"\n[→ Event]({link})" if link else ""
+    player_mode = event.get("mode") == "player"
+
+    async def dm(uid, message):
+        try:
+            target = await bot.fetch_user(int(uid))
+            if target is not None:
+                await target.send(message)
+        except Exception as e:
+            logger.warning(f"Could not DM user {uid} about a squad re-fit: {e}")
+
+    for who, name, squad_type in result.waitlisted:
+        try:
+            wl = event.get(_waitlist_key(squad_type), [])
+            pos = next((i for i, e in enumerate(wl, 1) if len(e) > 3 and e[3] == who), len(wl))
+            msg = t("refit.dm_waitlisted", lang, event=event.get("name", ""), pos=pos) + suffix
+            if player_mode:
+                await dm(who, msg)
+            else:
+                await _send_squad_dm(user_assignments, who, msg)
+        except Exception as e:
+            logger.warning(f"Could not notify waitlisted {who} after a squad re-fit: {e}")
+    for uid, name, squad in result.moved:
+        await dm(uid, t("refit.dm_moved", lang, event=event.get("name", ""), squad=squad) + suffix)
+    try:
+        if player_mode:
+            await _notify_promoted_players(guild, guild_id, channel_id, lang, result.promoted, event)
+        else:
+            await _notify_promoted_squads(event, user_assignments, guild_id, channel_id, result.promoted)
+        await send_to_log_channel(
+            t("log.refit", lang, user=user, property=prop_label,
+              removed=len(result.removed_squads), moved=len(result.moved),
+              waitlisted=len(result.waitlisted), promoted=len(result.promoted)),
+            guild=guild, guild_id=guild_id)
+    except Exception as e:
+        logger.warning(f"Squad re-fit notifications failed: {e}")
 
 
 def _edit_success_note(prop, lang, recalc_value):
@@ -4721,13 +4798,34 @@ def _edit_success_note(prop, lang, recalc_value):
 
 
 async def _apply_edit(interaction, user_id, guild_id, channel_id, db_id, lang,
-                      prop, new_value, via_modal=False):
+                      prop, new_value, via_modal=False, confirmed=False):
     """Persist an edit from a live interaction, then refresh or surface an error."""
     target = _session_target(user_id)
     status, payload = await target.persist(
-        guild_id, channel_id, db_id, prop, new_value, lang, interaction.user.name)
+        guild_id, channel_id, db_id, prop, new_value, lang, interaction.user.name,
+        confirmed=confirmed)
     if status == "gone":
         await _notify_event_gone(interaction, user_id, lang, via_modal=via_modal)
+        return
+    if status == "confirm":
+        embed = discord.Embed(title=t("edit.refit_confirm_title", lang), description=payload,
+                              color=discord.Color.red())
+        view = EditRefitConfirmView(user_id, guild_id, channel_id, db_id, lang, prop, new_value)
+        _set_active_view(user_id, view)
+        if via_modal:
+            try:
+                await interaction.response.defer()
+            except discord.InteractionResponded:
+                pass
+            session = _active_edit_sessions.get(user_id)
+            dm_msg = session.get("dm_message") if session else None
+            if dm_msg is not None:
+                try:
+                    await dm_msg.edit(embed=embed, view=view)
+                except discord.HTTPException:
+                    pass
+        else:
+            await interaction.response.edit_message(embed=embed, view=view)
         return
     if status == "error":
         try:
@@ -4922,12 +5020,29 @@ class _EditDialogView(ui.View):
         await _refresh_main_view(interaction, self.user_id, self.guild_id,
                                  self.channel_id, self.db_id, self.lang)
 
-    async def _apply(self, interaction, value, via_modal=False):
+    async def _apply(self, interaction, value, via_modal=False, confirmed=False):
         await _apply_edit(interaction, self.user_id, self.guild_id, self.channel_id,
-                          self.db_id, self.lang, self.prop, value, via_modal=via_modal)
+                          self.db_id, self.lang, self.prop, value, via_modal=via_modal,
+                          confirmed=confirmed)
 
     async def on_timeout(self):
         await _handle_edit_timeout(self, self.user_id)
+
+
+class EditRefitConfirmView(_EditDialogView):
+    """Asks before a size/count edit moves or removes seated people. Cancel saves nothing."""
+
+    def __init__(self, user_id, guild_id, channel_id, db_id, lang, prop, value):
+        super().__init__(user_id, guild_id, channel_id, db_id, lang, prop)
+        self.value = value
+        confirm = ui.Button(label=t("edit.refit_confirm_button", lang),
+                            style=discord.ButtonStyle.danger, emoji="⚠️")
+        confirm.callback = self._on_confirm
+        self.add_item(confirm)
+        self._add_cancel()
+
+    async def _on_confirm(self, interaction):
+        await self._apply(interaction, self.value, confirmed=True)
 
 
 class EditScalarView(_EditDialogView):

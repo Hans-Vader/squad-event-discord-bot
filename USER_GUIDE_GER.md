@@ -245,9 +245,20 @@ Organisatoren können ein laufendes Event per DM bearbeiten: Klicke im Admin-Pan
 22. Große Squads (Format `Größe:Anzahl`, z. B. `7:2, 9:2` — Größe über der normalen Größe und höchstens 9, Anzahl gerade; leer entfernt sie)
 23. Stream-Links für Caster (Vertreter-Modus, an/aus)
 
-Es gibt keinen separaten Bestätigungsschritt — jede Änderung greift sofort.
+Jede Änderung greift sofort — außer Größen-/Anzahl-Änderungen, die Leute verschieben würden (siehe unten).
 
 Änderungen an Datum/Uhrzeit, Wiederholung, Eventdauer oder „Folge-Event erstellen nach" werden validiert — falls die nächste Wiederholung noch während des aktuellen Events (bis `Start + Dauer + Verzögerung`) fallen würde, wird die Änderung mit einer Erklärung abgelehnt. Verkürze das Event, reduziere die Verzögerung oder wähle einen längeren Wiederholungsrhythmus.
+
+#### Größen oder Anzahlen ändern, nachdem Anmeldungen begonnen haben
+
+Du kannst Squad-Größen und -Anzahlen (Eigenschaften 5, 7-11 und 22) ändern, auch wenn sich schon Leute angemeldet haben. Fahrzeug- und Heli-Squads lassen sich ebenfalls auf 0 setzen. Der Bot passt Squads und Warteliste an:
+
+- **Vergrößern** (mehr oder größere Squads): die Warteliste rückt in die neuen Plätze nach.
+- **Verkleinern:** der Überhang kommt **vorn** auf die Warteliste.
+  - *Spieler-Modus:* wird ein Squad kleiner, kommen die zuletzt angemeldeten Spieler auf die Warteliste; sinkt die Anzahl, entfallen die Squads mit den höchsten Nummern und ihre Spieler kommen auf die Warteliste.
+  - *Vertreter-Modus:* die neuesten Teams kommen auf die Warteliste; eine Größenänderung passt die Teams einfach an.
+- **Große Größe entfernt:** Teams dieser Größe warten, bis es die Größe wieder gibt.
+- **Bestätigung:** Sobald jemand verschoben würde oder ein Squad entfällt, zeigt der Editor zuerst eine Zusammenfassung mit **Bestätigen** und **Abbrechen**. Erst nach der Bestätigung wird gespeichert, und die Änderung wird dann auf den aktuellen Stand angewendet (zwischenzeitlich können sich Leute an- oder abgemeldet haben). Betroffene bekommen eine DM, und eine Zeile geht in den Log-Kanal.
 
 ### Wiederkehrende Events
 

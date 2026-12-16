@@ -1516,9 +1516,33 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Ungültige Eingabe. Bitte gib eine positive ganze Zahl ein.",
         "en": "Invalid input. Please enter a positive integer.",
     },
-    "edit.cannot_disable_type_with_entries": {
-        "de": "Du kannst {type} nicht auf 0 setzen, solange Squads oder Wartelisten-Einträge dieses Typs existieren. Bitte entferne sie zuerst.",
-        "en": "Cannot set {type} to 0 while squads or waitlist entries of this type still exist. Remove them first.",
+    "edit.refit_confirm_title": {
+        "de": "Änderung bestätigen",
+        "en": "Confirm change",
+    },
+    "edit.refit_confirm_button": {
+        "de": "Bestätigen",
+        "en": "Confirm",
+    },
+    "edit.refit_removed": {
+        "de": "🗑️ Entfallende Squads: {names}",
+        "en": "🗑️ Squads removed: {names}",
+    },
+    "edit.refit_moved": {
+        "de": "🔀 Verschobene Spieler: {count}",
+        "en": "🔀 Players moved: {count}",
+    },
+    "edit.refit_waitlisted": {
+        "de": "⏳ Auf die Warteliste (nach vorn): {names}",
+        "en": "⏳ To the front of the waitlist: {names}",
+    },
+    "refit.dm_waitlisted": {
+        "de": "⏳ Die Squad-Größen/-Anzahl von **{event}** wurden geändert: Du bist jetzt auf der Warteliste (Platz {pos}).",
+        "en": "⏳ The squad sizes/counts of **{event}** were changed: you are now on the waitlist (position {pos}).",
+    },
+    "refit.dm_moved": {
+        "de": "🔀 Die Squad-Größen/-Anzahl von **{event}** wurden geändert: Du bist jetzt in **{squad}**.",
+        "en": "🔀 The squad sizes/counts of **{event}** were changed: you are now in **{squad}**.",
     },
     "edit.recalculated": {
         "de": "Spieler-Slots neu berechnet: {slots}",
@@ -2006,6 +2030,10 @@ _STRINGS: dict[str, dict[str, str]] = {
     "log.event_edited": {
         "de": "Event bearbeitet: {user} hat '{property}' geändert (Event: {name})",
         "en": "Event edited: {user} changed '{property}' (Event: {name})",
+    },
+    "log.refit": {
+        "de": "Squads angepasst: {user} hat '{property}' geändert (entfernt: {removed}, verschoben: {moved}, Warteliste: {waitlisted}, nachgerückt: {promoted})",
+        "en": "Squads re-fitted: {user} changed '{property}' (removed: {removed}, moved: {moved}, waitlisted: {waitlisted}, promoted: {promoted})",
     },
     "log.recurrence_spawned": {
         "de": "Wiederholung: '{name}' wurde automatisch für {date} {time} angelegt.",

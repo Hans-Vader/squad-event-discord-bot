@@ -157,6 +157,15 @@ Organizers can edit a running event via DM by clicking **Edit Event** in the adm
 
 Each edit shows old → new value with a confirmation step. The event display updates automatically after each change. Edits to date/time, recurrence, duration, or spawn delay are validated — if the next recurrence would fire during the current event (start → end + spawn delay), the edit is rejected with a specific reason.
 
+### Changing sizes or counts after sign-ups started
+
+Squad sizes and counts (including large squads, and max vehicle/heli squads, which can be set to 0) can be changed while people are signed up. The bot re-fits squads and waitlists:
+
+- **Grow** (more or bigger squads): the waitlist moves up into the new seats.
+- **Shrink**: the overflow goes to the **front** of the waitlist. Player mode: the last-joined players of a squad that got smaller, and the highest-numbered squads when the count goes down. Rep mode: the newest teams; a size edit simply resizes the teams.
+- **Large size removed**: those teams wait until the size exists again.
+- Whenever someone would move or a squad would be removed, the editor first shows a **Confirm / Cancel** summary. Nothing is saved until you confirm; the edit is then applied to the current state. Affected people get a DM and one line goes to the log channel.
+
 ## Recurring Events
 
 Events can auto-spawn a follow-up when they end. Configured via DM edit properties **Recurrence** (#16), **Duration** (#17), and **Spawn delay** (#18).

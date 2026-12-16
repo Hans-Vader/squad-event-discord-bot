@@ -120,13 +120,12 @@ class TestApplyPropertyChange(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIsNone(ev["registration_start_time"])
 
-    def test_vehicle_disable_guard_blocks_when_squads_exist(self):
+    def test_vehicle_zero_allowed_with_squads(self):
         ev = _event(squads={"s1": {"type": "vehicle"}})
         ok, err = bot._apply_property_change(
             ev, "max_vehicle_squads", "int_zero", None, 0, "en")
-        self.assertFalse(ok)
-        self.assertTrue(err)
-        self.assertEqual(ev["max_vehicle_squads"], 2)  # unchanged
+        self.assertTrue(ok)
+        self.assertEqual(ev["max_vehicle_squads"], 0)
 
     def test_vehicle_disable_allowed_when_empty(self):
         ev = _event()

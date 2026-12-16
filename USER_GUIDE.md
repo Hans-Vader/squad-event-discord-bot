@@ -245,9 +245,20 @@ Organizers can edit a running event via DM: Click **Edit Event** in the admin pa
 22. Large squads (format `size:count`, e.g. `7:2, 9:2` — size above the normal size and at most 9, count even; empty removes them)
 23. Stream links for casters (rep mode, on/off)
 
-There's no separate confirm step — each edit applies as soon as you make it.
+Each edit applies as soon as you make it — except size/count changes that would move people (see below).
 
 If your change would cause the next recurrence to fire during the current event (before `start + duration + spawn delay`), the edit is rejected with an explanation — shorten the event, increase the spawn delay, or pick a longer recurrence interval.
+
+#### Changing sizes or counts after sign-ups started
+
+You may change squad sizes and counts (properties 5, 7-11 and 22) while people are already signed up. Vehicle and heli squads can be set to 0 as well. The bot re-fits squads and waitlist:
+
+- **Growing** (more or bigger squads): the waitlist moves up into the new seats.
+- **Shrinking:** the overflow goes to the **front** of the waitlist.
+  - *Player mode:* when a squad gets smaller, its last-joined players go to the waitlist; when the count goes down, the highest-numbered squads are removed and their players go to the waitlist.
+  - *Rep mode:* the newest teams go to the waitlist; a size edit simply resizes the teams.
+- **Large size removed:** teams of that size wait until the size exists again.
+- **Confirmation:** whenever someone would move or a squad would be removed, the editor first shows a summary with **Confirm** and **Cancel**. Nothing is saved until you confirm, and the edit is then applied to the current state (people may have signed up or left in the meantime). Affected people get a DM, and one line is written to the log channel.
 
 ### Recurring Events
 
