@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Re-fit of squads and waitlists after an organizer changed a squad size or count."""
 
+import copy
 import os
 import sys
 import unittest
@@ -141,6 +142,22 @@ class PlayerRefitTests(unittest.TestCase):
         self.assertEqual(len(ev["squads"]["Infantry 1"]["members"]), 6)
         self.assertFalse(r.needs_confirmation)
 
+    def test_player_unrelated_edit_keeps_overfull_bucket(self):
+        ev, ua = _ev(normal=2, large={9: 2}, veh=1), {}
+        _fill(ev, ua, 20)                                                 # Inf1, Inf2 (6) + Inf3 (9, 8 in)
+        ev["squads"]["Infantry 3"]["size"] = 8                            # /admin_edit_squad: normal bucket 3 of 2
+        squads, wl = copy.deepcopy(ev["squads"]), copy.deepcopy(ev["infantry_waitlist"])
+        r = _edit(ev, ua, max_vehicle_squads=2)
+        self.assertEqual(r, utils.RefitResult())
+        self.assertEqual((ev["squads"], ev["infantry_waitlist"]), (squads, wl))
+
+    def test_player_noop_edit_is_idempotent(self):
+        ev, ua = _ev(normal=2), {}
+        _fill(ev, ua, 14)
+        snap = copy.deepcopy((ev, ua))
+        self.assertEqual(_edit(ev, ua), utils.RefitResult())
+        self.assertEqual((ev, ua), snap)
+
 
 class RepRefitTests(unittest.TestCase):
     def test_rep_count_down_newest_to_waitlist_front(self):
@@ -191,6 +208,35 @@ class RepRefitTests(unittest.TestCase):
         r = _edit(ev, ua, large_infantry_squads={"8": 2})
         self.assertEqual(ev["squads"]["s"]["size"], 8)
         self.assertFalse(r.needs_confirmation)
+
+    def test_rep_unrelated_edit_keeps_overfull_bucket(self):
+        ev, ua = _ev("rep", normal=2, large={9: 2}), {}
+        for sid, size in (("a", 6), ("b", 6), ("n", 8)):                 # n: a 9 set to 8 → normal bucket 3 of 2
+            _team(ev, ua, sid, size)
+        ev["infantry_waitlist"] = [("W", "infantry", 6, "w", "r")]
+        squads, wl = copy.deepcopy(ev["squads"]), copy.deepcopy(ev["infantry_waitlist"])
+        r = _edit(ev, ua, max_heli_squads=2)
+        self.assertEqual(r, utils.RefitResult())
+        self.assertEqual((ev["squads"], ev["infantry_waitlist"]), (squads, wl))
+
+    def test_rep_noop_edit_is_idempotent(self):
+        ev, ua = _ev("rep", normal=2, large={9: 2}), {}
+        for sid, size in (("a", 6), ("b", 6), ("n", 9)):
+            _team(ev, ua, sid, size)
+        ev["infantry_waitlist"] = [("W", "infantry", 6, "w", "r")]
+        snap = copy.deepcopy((ev, ua))
+        self.assertEqual(_edit(ev, ua), utils.RefitResult())
+        self.assertEqual((ev, ua), snap)
+
+    def test_rep_paired_resize_shrink_trims_newest(self):
+        ev, ua = _ev("rep", normal=2, large={7: 4}), {}
+        for s in "abcd":
+            _team(ev, ua, s, 7)
+        r = _edit(ev, ua, large_infantry_squads={"8": 2})
+        self.assertEqual({k: v["size"] for k, v in ev["squads"].items()}, {"a": 8, "b": 8})
+        self.assertEqual(ev["infantry_waitlist"], [("C", "infantry", 8, "c", "r"), ("D", "infantry", 8, "d", "r")])
+        self.assertEqual(r.waitlisted, [("c", "C", "infantry"), ("d", "D", "infantry")])
+        self.assertEqual(ev["player_slots_used"], 16)
 
     def test_rep_chained_large_resize_applies_once(self):
         ev, ua = _ev("rep", normal=2, large={7: 2, 8: 2}), {}

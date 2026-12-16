@@ -703,6 +703,18 @@ def _rebalance_squad_leaders(event: dict, user_assignments: dict) -> list:
     return moved
 
 
+def _caps_before(before: dict, after: dict, changes: dict) -> dict:
+    """Count each bucket of `after` had before the edit, keyed like
+    `refit_after_edit`'s caps. A large bucket takes the count of the old size
+    `size_changes` paired to it, else of its own size; a new bucket has 0."""
+    old_large = before["large_infantry_squads"]
+    paired = {new: old for (st, old), new in changes.items() if st == "infantry"}
+    caps = {(st, None): before[f"max_{st}_squads"] for st in ("vehicle", "heli")}
+    caps[("infantry", after["infantry_squad_size"])] = before["max_infantry_squads"]
+    caps.update({("infantry", k): old_large.get(paired.get(k, k), 0) for k in large_squads(after)})
+    return caps
+
+
 @dataclass
 class RefitResult:
     """Outcome of `refit_after_edit`. The editor asks for confirmation when a
@@ -754,9 +766,12 @@ def refit_after_edit(event: dict, user_assignments: dict, before: dict) -> Refit
                 if new is not None:
                     wl[i] = (*entry[:2], new, *entry[3:])
 
-    # Count overflow per bucket (deviating infantry sizes count as normal).
+    # Count overflow per bucket (deviating infantry sizes count as normal) —
+    # only where the cap went down: overflow that predates the edit
+    # (/admin_edit_squad sizes) is not this edit's doing.
     caps = {("infantry", k): n for k, n in infantry_buckets(after).items()}
     caps.update({(st, None): after[f"max_{st}_squads"] for st in ("vehicle", "heli")})
+    caps_before = _caps_before(before, after, changes)
     buckets: dict = {}
     for name, squad in squads.items():
         st = squad.get("type")
@@ -764,9 +779,12 @@ def refit_after_edit(event: dict, user_assignments: dict, before: dict) -> Refit
             k = infantry_bucket_of(after, squad["size"]) if st == "infantry" else None
             buckets.setdefault((st, k), []).append(name)
     for key, names in buckets.items():
+        cap = caps.get(key, 0)
+        if cap >= caps_before.get(key, 0):
+            continue
         if player:  # player: highest-numbered go; rep: newest (dict order) go
             names.sort(key=_squad_number_key)
-        marked.update(names[caps.get(key, 0):])
+        marked.update(names[cap:])
 
     # Collect the displaced in waitlist order: (uid | squad_id, name, type, entry).
     displaced: list = []
