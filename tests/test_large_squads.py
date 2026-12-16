@@ -106,6 +106,14 @@ class LargeSquadTests(unittest.TestCase):
         self.assertIn("(1/4) Size: 6 | (0/2) Size: 9", header)
         self.assertIn("(1/6)", header)
 
+    def test_squad_type_options_sized_only_in_rep_mode(self):
+        rep = _rep(large={9: 2}, max_heli_squads=1)
+        self.assertEqual([o.value for o in bot._squad_type_options(rep, "en")],
+                         ["infantry", "infantry:9", "vehicle", "heli"])
+        player = _rep(large={9: 2}, max_heli_squads=1, mode="player")
+        self.assertEqual([o.value for o in bot._squad_type_options(player, "en")],
+                         ["infantry", "vehicle", "heli"])
+
 
 if __name__ == "__main__":
     unittest.main()

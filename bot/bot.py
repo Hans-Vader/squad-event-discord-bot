@@ -989,7 +989,9 @@ def _squad_type_options(event: dict, lang: str) -> list:
     sizes = _get_squad_sizes(event) if event else {"infantry": 6, "vehicle": 2, "heli": 1}
     opts = [discord.SelectOption(
         label=t("squad.type_infantry", lang, size=sizes["infantry"]), value="infantry")]
-    if event:
+    if event and not is_player_mode(event):
+        # Player mode seats by arrival order, so a size choice (and "x remaining") has no
+        # meaning there and the raw "infantry:<size>" value would not parse in player views.
         # Large sizes are capped at MAX_SQUAD_PLAYERS (at most 8 of them), so the
         # select always stays far below Discord's 25-option limit.
         for size, remaining in infantry_size_options(event):
