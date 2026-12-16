@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import discord
 from discord import Embed
 
+from capacity import MAX_SQUAD_PLAYERS  # also re-exported for bot.py
 from i18n import t
 from config import ADMIN_IDS, EVENT_TIMEZONE
 
@@ -306,9 +307,6 @@ def infantry_unused_pool(event: dict) -> int:
     heli_slots = event.get("max_heli_squads", 0) * event.get("heli_squad_size", 0)
     inf_slots = max(0, event.get("max_player_slots", 0) - veh_slots - heli_slots)
     return inf_slots - _even_infantry_max(inf_slots // inf_size) * inf_size
-
-
-MAX_SQUAD_PLAYERS = 9  # hard in-game limit — no squad can hold more players
 
 
 def dont_waste_slots_possible(event: dict) -> bool:
