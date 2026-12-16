@@ -275,5 +275,40 @@ class TestNewI18nKeys(unittest.TestCase):
             self.assertTrue(label and "missing" not in label)
 
 
+class TestLargeSquadsEditor(unittest.TestCase):
+    def test_large_squads_text(self):
+        self.assertEqual(bot._validate_edit_text("7:2, 9:2", "large_squads", "en"), ({7: 2, 9: 2}, None))
+        self.assertEqual(bot._validate_edit_text("", "large_squads", "en"), ({}, None))
+        self.assertEqual(bot._validate_edit_text("7x2", "large_squads", "en")[1], "edit.invalid_large_squads")
+
+    def test_large_squads_apply_and_validate(self):
+        ev = _event(max_infantry_squads=12, infantry_squad_size=6, vehicle_squad_size=2, heli_squad_size=1)
+        ok, _ = bot._apply_property_change(ev, "large_infantry_squads", "large_squads", "recalc_slots", {9: 3}, "en")
+        self.assertFalse(ok)
+        ok, _ = bot._apply_property_change(ev, "large_infantry_squads", "large_squads", "recalc_slots", {6: 2}, "en")
+        self.assertFalse(ok)
+        ok, _ = bot._apply_property_change(ev, "large_infantry_squads", "large_squads", "recalc_slots", {9: 2}, "en")
+        self.assertTrue(ok)
+        self.assertEqual(ev["large_infantry_squads"], {"9": 2})
+        self.assertEqual(ev["max_player_slots"], 12 * 6 + 18 + 2 * 2 + 1)
+
+    def test_normal_size_merges_large_sizes(self):
+        ev = _event(max_infantry_squads=12, infantry_squad_size=6, vehicle_squad_size=2, heli_squad_size=1,
+                    large_infantry_squads={"7": 2, "9": 2})
+        ok, _ = bot._apply_property_change(ev, "infantry_squad_size", "int", "recalc_slots", 7, "en")
+        self.assertTrue(ok)
+        self.assertEqual((ev["max_infantry_squads"], ev["large_infantry_squads"]), (14, {"9": 2}))
+        bot._apply_property_change(ev, "infantry_squad_size", "int", "recalc_slots", 9, "en")
+        self.assertEqual((ev["max_infantry_squads"], ev["large_infantry_squads"]), (16, {}))
+
+    def test_format_and_property_row(self):
+        ev = _event(large_infantry_squads={"9": 2, "7": 2})
+        self.assertEqual(bot._format_property_value(ev, "large_infantry_squads", "large_squads", "en"), "7:2, 9:2")
+        self.assertEqual(bot._format_property_value(_event(), "large_infantry_squads", "large_squads", "en"), "none")
+        self.assertIn((22, "large_infantry_squads", "edit.property.large_squads", "large_squads", "recalc_slots"),
+                      bot._EDIT_PROPERTIES)
+        self.assertLessEqual(len(bot._visible_edit_properties(_event())), 25)
+
+
 if __name__ == "__main__":
     unittest.main()

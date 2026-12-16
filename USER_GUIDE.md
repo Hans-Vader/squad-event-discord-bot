@@ -53,7 +53,7 @@ There are two ways to register a squad:
 
 **Via button (recommended):**
 1. Click **Squad** (🪖) in the event display
-2. Select the squad type from the dropdown: Infantry, Vehicle, or Heli
+2. Select the squad type from the dropdown: Infantry, Vehicle, or Heli. If the event has **large squads**, each large infantry size is listed with its remaining count (`Infantry (9 players) · 1x`). Picking a size that is full still works: the squad goes on the waitlist with that size and waits until that size has room
 3. Enter the squad name in the modal
 4. The bot confirms the registration or places the squad on the waitlist
 
@@ -190,7 +190,10 @@ Player mode shows only the early-access % cap.
 - *Rep mode:* Max squads per user (1–20) — only asked when **no** registration-role gate is set. With a gate configured the limit is set in Step 4 (Slot Limits) instead and this step is skipped entirely.
 - *Player mode:* Role selection — whether players may pick an in-squad role (Squad Leader, Medic, Pilot, …) when registering. **When disabled, there is no role dropdown and roles are not shown in the embed.** Default: enabled. Can also be changed later via the DM editor.
 
-**Step 8 — Confirmation:**
+**Step 8 — Large squads (skipped when the infantry squad size is already 9):**
+- One dropdown per size (the largest four sizes above the normal infantry size), each with an even count from 0 to 24 split evenly between both teams. Skip keeps the current values.
+
+**Step 9 — Confirmation:**
 - Summary embed showing all configured settings including the computed server capacity — confirm or cancel
 
 Each step can be skipped — if skipped, server defaults are used. Roles can also be configured later with `/set_event_roles`.
@@ -206,6 +209,8 @@ Server size                 = 98
 ```
 
 You enter the number of infantry squads; it must be **even** so both teams get the same count (an odd entry is rejected). The player count is the sum of squad count × squad size over all squad types, and the server size is that plus the casters. Events and server defaults created before this change are converted automatically.
+
+**Large squads:** besides the normal infantry squad size you can add large infantry squads with their own size (above normal, up to 9) and their own even count, e.g. `7:2, 9:2`. The wizard has a **Large squads** step for this (skipped when the infantry size is already 9); later use editor item 22. They add to the seat total like any other squad type. Raising the normal squad size to or past a large size merges that large size into the normal squads. In player mode new squads are opened normal size first, then the large sizes ascending.
 
 ### Editing an Event via DM
 
@@ -237,6 +242,7 @@ Organizers can edit a running event via DM: Click **Edit Event** in the admin pa
 19. Slot limit: early access (% of player slots)
 20. Max squads per early-access role
 21. Role selection at registration (player mode, on/off)
+22. Large squads (format `size:count`, e.g. `7:2, 9:2` — size above the normal size and at most 9, count even; empty removes them)
 23. Stream links for casters (rep mode, on/off)
 
 There's no separate confirm step — each edit applies as soon as you make it.
@@ -371,6 +377,7 @@ Waitlist semantics are the same in both modes — only the unit differs (a full 
 
 - **Automatic placement** — When all slots for a type are taken, the new sign-up goes on the waitlist. In rep mode this is a whole squad; in player mode this is one player. Casters have their own waitlist in rep mode (not applicable in player mode).
 - **Automatic promotion** — When a slot opens up (someone unregisters), the next entry on the waitlist is automatically moved into the event. In rep mode this moves a whole squad if it fits; in player mode this moves one player into the first squad with capacity (creating a new squad if needed).
+- **Large squads** — A waitlisted squad keeps its size. It is promoted only when its own size has room (a full large size does not block later entries), and a size that is no longer configured keeps waiting.
 - **Order** — First come, first served. The waitlist is processed strictly front-to-back.
 - **DM notification** — When you're promoted from the waitlist into the event, you receive an automatic DM. Rep mode DMs the squad rep; player mode DMs the individual player.
 - **Log channel line** — The bot writes a line to the guild log channel per promotion so organizers have an audit trail.
@@ -415,7 +422,7 @@ A: Members of an early-access role (or a caster early-access role) can register 
 A: Check whether you have a required role (when "roles allowed to register" are configured) and whether registration is already open. You may also have hit a slot cap for your role group. If no roles are configured, anyone can register.
 
 **Q: How do I edit a running event?**
-A: Click **Admin** → **Edit Event**. The bot DMs you an overview with a dropdown — pick the property you want to change (21 in total), edit it (the change saves immediately), and press **Done** when finished.
+A: Click **Admin** → **Edit Event**. The bot DMs you an overview with a dropdown — pick the property you want to change (22 in total), edit it (the change saves immediately), and press **Done** when finished.
 
 **Q: How do I make an event repeat?**
 A: Edit the event via DM and open property 16 (Recurrence). Pick one of 12 types — for example "Every X weeks" for a weekly cycle, or "Last Sunday of next month" for a monthly pattern that follows your event's weekday. The follow-up event is created automatically when the current one ends.

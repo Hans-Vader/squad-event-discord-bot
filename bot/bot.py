@@ -49,9 +49,10 @@ from utils import (
     _player_current_assignment, _select_tentative,
     consolidate_all_player_squads, _player_move, _squad_number_key, _get_member_roles,
     build_event_ics, _ics_slug,
-    infantry_size_options, MAX_SQUAD_PLAYERS, _max_squads_for_type,
+    infantry_size_options, MAX_SQUAD_PLAYERS, _max_squads_for_type, _promote_rep_waitlist,
 )
-from capacity import migrate_event_capacity, recalc_seats, player_seats, format_infantry_layout
+from capacity import (migrate_event_capacity, recalc_seats, player_seats, format_infantry_layout,
+                      large_squads, parse_large_squads, format_large_squads, large_squads_error)
 from i18n import t, SUPPORTED_LANGUAGES, get_language_name
 
 # ---------------------------------------------------------------------------
@@ -134,10 +135,11 @@ _EDIT_PROPERTIES = [
     (19, "community_rep_cap_percent",    "edit.property.early_pct_cap",   "percent",     None),
     (20, "early_access_squads_per_role", "edit.property.early_squad_cap", "squad_count", None),
     (21, "player_roles_enabled",   "edit.property.player_roles_enabled","bool",         None),
+    (22, "large_infantry_squads",  "edit.property.large_squads",    "large_squads",    "recalc_slots"),
     (23, "caster_stream_links_enabled", "edit.property.caster_stream_links", "bool",    None),
 ]
-# ponytail: 22 rows (numbers 1-21 and 23; 22 is reserved), and _visible_edit_properties
-#           hides exactly one per mode, so the dropdown sits at 21. Discord's hard select
+# ponytail: 23 rows (numbers 1-23), and _visible_edit_properties
+#           hides exactly one per mode, so the dropdown sits at 22. Discord's hard select
 #           cap is 25 options: past that a second chained select is needed — slicing
 #           [:25] would silently drop the tail.
 
@@ -930,14 +932,28 @@ def _get_squad_sizes(event: dict) -> dict:
     }
 
 
-def _count_registered_squads_of_type(event: dict, squad_type: str) -> int:
-    """Count registered (not waitlisted) squads of the given type."""
-    return sum(1 for d in event.get("squads", {}).values() if d.get("type") == squad_type)
+def _rep_seat_decision(event: dict, squad_type: str, requested_size: int | None) -> tuple:
+    """Decide what happens to a rep squad registration under the current capacity.
 
-
-def _is_squad_type_full(event: dict, squad_type: str) -> bool:
-    """Check if a squad type has reached its registration limit."""
-    return _count_registered_squads_of_type(event, squad_type) >= _max_squads_for_type(event, squad_type)
+    Returns (result, size): "register" | "waitlist_full" (its bucket is full) |
+    "waitlist_seats" (bucket has room but the seats don't) | "size_unavailable"
+    (infantry size that is neither the normal size nor a configured large size).
+    """
+    size = _get_squad_sizes(event).get(squad_type, event.get("infantry_squad_size", 6))
+    if squad_type == "infantry":
+        if requested_size is not None:
+            if requested_size != size and requested_size not in large_squads(event):
+                return "size_unavailable", 0
+            size = requested_size
+        bucket_full = dict(infantry_size_options(event)).get(size, 0) <= 0
+    else:
+        registered = sum(1 for d in event.get("squads", {}).values() if d.get("type") == squad_type)
+        bucket_full = registered >= _max_squads_for_type(event, squad_type)
+    if bucket_full:
+        return "waitlist_full", size
+    if size > event["max_player_slots"] - event["player_slots_used"]:
+        return "waitlist_seats", size
+    return "register", size
 
 
 SQUAD_TYPES = ("infantry", "vehicle", "heli")
@@ -968,13 +984,13 @@ def _parse_squad_type_value(value: str) -> tuple:
 def _squad_type_options(event: dict, lang: str) -> list:
     """Squad-type SelectOption list for a registration dropdown. Vehicle and
     Heli are omitted when their `max_*_squads` is 0; Infantry is always shown.
-    One option per offerable non-base infantry size is added (encoded as
-    "infantry:<size>")."""
+    One option per configured large infantry size is added (encoded as
+    "infantry:<size>"), always shown with its remaining count."""
     sizes = _get_squad_sizes(event) if event else {"infantry": 6, "vehicle": 2, "heli": 1}
     opts = [discord.SelectOption(
         label=t("squad.type_infantry", lang, size=sizes["infantry"]), value="infantry")]
     if event:
-        # At most 8 oversized sizes exist (capped at MAX_SQUAD_PLAYERS), so the
+        # Large sizes are capped at MAX_SQUAD_PLAYERS (at most 8 of them), so the
         # select always stays far below Discord's 25-option limit.
         for size, remaining in infantry_size_options(event):
             if size != sizes["infantry"]:
@@ -1171,22 +1187,14 @@ async def register_squad(interaction, guild_id, channel_id, db_id, squad_name, s
                     await send_feedback(interaction, t("squad.max_reached", lang, current=len(current_squads), max=max_squads), ephemeral=True)
                 return False
 
-        sizes = _get_squad_sizes(event)
-        size = sizes.get(squad_type, sizes["infantry"])
         squad_id = generate_squad_id(squad_name, len(event.get("squads", {})))
-        available = event["max_player_slots"] - event["player_slots_used"]
         rep_name = interaction.user.display_name
 
-        type_full = _is_squad_type_full(event, squad_type)
-        if squad_type == "infantry" and requested_size is not None and requested_size != size:
-            # Oversized pick: never waitlist or silently resize — the slot
-            # either still exists (a mid-dialog config change also lands
-            # here) or the user has to pick again.
-            if (dict(infantry_size_options(event)).get(requested_size, 0) <= 0
-                    or requested_size > available):
-                await send_feedback(interaction, t("squad.size_unavailable", lang), ephemeral=True)
-                return False
-            size = requested_size
+        decision, size = _rep_seat_decision(event, squad_type, requested_size)
+        if decision == "size_unavailable":
+            # The size was configured when the select was built but is gone now.
+            await send_feedback(interaction, t("squad.size_unavailable", lang), ephemeral=True)
+            return False
 
         ok_lim, lim_key, lim_usage = _check_registration_limits(
             event, user_assignments, interaction.guild, interaction.user, size, "rep")
@@ -1195,13 +1203,13 @@ async def register_squad(interaction, guild_id, channel_id, db_id, squad_name, s
             return False
 
         wl_key = _waitlist_key(squad_type)
-        if type_full:
+        if decision == "waitlist_full":
             event[wl_key].append((squad_name, squad_type, size, squad_id, rep_name))
             add_user_assignment(user_assignments, user_id, squad_id)
             save_event(db_id, event, user_assignments)
             result = "type_full_waitlisted"
             wl_pos = len(event[wl_key])
-        elif size <= available:
+        elif decision == "register":
             event["squads"][squad_id] = {
                 "name": squad_name, "type": squad_type,
                 "size": size, "rep_name": rep_name,
@@ -1566,7 +1574,7 @@ async def unregister_squad(interaction, guild_id, channel_id, db_id, squad_id, i
         save_event(db_id, event, user_assignments)
 
         if freed_slots > 0:
-            await _process_squad_waitlist(event, user_assignments, db_id, guild_id, channel_id, freed_slots, freed_type=freed_type)
+            await _process_squad_waitlist(event, user_assignments, db_id, guild_id, channel_id, freed_type=freed_type)
 
     await send_feedback(interaction, t("squad.unregistered", lang, name=display_name), ephemeral=True)
     await send_to_log_channel(
@@ -1576,54 +1584,28 @@ async def unregister_squad(interaction, guild_id, channel_id, db_id, squad_id, i
     return freed_slots
 
 
-async def _process_squad_waitlist(event, user_assignments, db_id, guild_id, channel_id, free_slots, freed_type=None):
-    """Move waiting squads into event if they fit."""
-    if free_slots <= 0 or not _any_squad_waitlist(event):
+async def _process_squad_waitlist(event, user_assignments, db_id, guild_id, channel_id, freed_type=None):
+    """Move waiting squads into the event wherever their size bucket and the seats allow."""
+    if not _any_squad_waitlist(event):
         return
-
-    # Prioritize the freed type's waitlist
-    ordered_types = list(SQUAD_TYPES)
-    if freed_type and freed_type in ordered_types:
-        ordered_types.remove(freed_type)
-        ordered_types.insert(0, freed_type)
-
-    moved = []
-    remaining = free_slots
-
-    for st in ordered_types:
-        wl_key = _waitlist_key(st)
-        wl = event.get(wl_key, [])
-        to_remove = []
-        for i, entry in enumerate(wl):
-            if remaining <= 0:
-                break
-            squad_name, squad_type, size, squad_id, *_rest = entry
-            rep_name = _rest[0] if _rest else None
-            type_full = _is_squad_type_full(event, squad_type)
-            if size <= remaining and not type_full:
-                squad_data = {"name": squad_name, "type": squad_type, "size": size}
-                if rep_name:
-                    squad_data["rep_name"] = rep_name
-                event["squads"][squad_id] = squad_data
-                event["player_slots_used"] += size
-                remaining -= size
-                to_remove.append(i)
-                moved.append((squad_name, squad_id, size))
-        for i in sorted(to_remove, reverse=True):
-            event[wl_key].pop(i)
-
+    moved = _promote_rep_waitlist(event, freed_type)
     if moved:
         save_event(db_id, event, user_assignments)
-        lang = get_guild_language(guild_id)
-        for squad_name, squad_id, size in moved:
-            link = _build_event_message_link(event, channel_id, guild_id)
-            dm_msg = t("squad.moved_from_waitlist", lang, name=squad_name)
-            if link:
-                dm_msg += f"\n[→ Event]({link})"
-            await _send_squad_dm(user_assignments, squad_id, dm_msg)
-            await send_to_log_channel(
-                t("log.squad_moved", lang, squad=squad_name, size=size),
-                guild_id=guild_id)
+        await _notify_promoted_squads(event, user_assignments, guild_id, channel_id, moved)
+
+
+async def _notify_promoted_squads(event, user_assignments, guild_id, channel_id, moved):
+    """DM each promoted squad's rep and write a log-channel line per promotion."""
+    lang = get_guild_language(guild_id)
+    for squad_name, squad_id, size in moved:
+        link = _build_event_message_link(event, channel_id, guild_id)
+        dm_msg = t("squad.moved_from_waitlist", lang, name=squad_name)
+        if link:
+            dm_msg += f"\n[→ Event]({link})"
+        await _send_squad_dm(user_assignments, squad_id, dm_msg)
+        await send_to_log_channel(
+            t("log.squad_moved", lang, squad=squad_name, size=size),
+            guild_id=guild_id)
 
 
 async def _send_squad_dm(user_assignments, squad_id, message):
@@ -3759,28 +3741,22 @@ class _AdminSquadNameModal(ui.Modal):
                 await interaction.followup.send(t("general.no_active_event", lang), ephemeral=True)
                 return
 
-            sizes = _get_squad_sizes(event)
-            size = sizes.get(self.squad_type, sizes["infantry"])
             squad_id = generate_squad_id(squad_name, len(event.get("squads", {})))
-            available = event["max_player_slots"] - event["player_slots_used"]
 
             rep_name = self.rep_user.display_name
             rep_uid = str(self.rep_user.id)
 
-            type_full = _is_squad_type_full(event, self.squad_type)
-            if self.squad_type == "infantry" and self.requested_size is not None and self.requested_size != size:
-                if (dict(infantry_size_options(event)).get(self.requested_size, 0) <= 0
-                        or self.requested_size > available):
-                    await interaction.followup.send(t("squad.size_unavailable", lang), ephemeral=True)
-                    return
-                size = self.requested_size
+            decision, size = _rep_seat_decision(event, self.squad_type, self.requested_size)
+            if decision == "size_unavailable":
+                await interaction.followup.send(t("squad.size_unavailable", lang), ephemeral=True)
+                return
 
             wl_key = _waitlist_key(self.squad_type)
-            if type_full:
+            if decision == "waitlist_full":
                 event[wl_key].append((squad_name, self.squad_type, size, squad_id, rep_name))
                 wl_pos = len(event[wl_key])
                 status = t("admin.squad_type_full_waitlist", lang, type=self.squad_type)
-            elif size <= available:
+            elif decision == "register":
                 event["squads"][squad_id] = {
                     "name": squad_name, "type": self.squad_type,
                     "size": size, "rep_name": rep_name,
@@ -4167,6 +4143,8 @@ def _format_property_value(event, key, vtype, lang):
         return _format_percent_value(val, lang)
     if vtype == "squad_count":
         return _format_count_value(val, lang)
+    if vtype == "large_squads":
+        return format_large_squads(large_squads(event)) or t("edit.large_squads_none", lang)
     return str(val) if val is not None else not_set
 
 
@@ -4363,6 +4341,9 @@ def _validate_edit_text(text, vtype, lang):
         if parsed is None:
             return None, "edit.invalid_date"
         return parsed, None
+    if vtype == "large_squads":
+        parsed = parse_large_squads(text)
+        return (parsed, None) if parsed is not None else (None, "edit.invalid_large_squads")
     return text, None
 
 
@@ -4389,6 +4370,21 @@ def _apply_property_change(event, key, vtype, special, new_value, lang):
 
     if key == "max_infantry_squads" and new_value % 2:
         return False, t("edit.infantry_squads_odd", lang)
+
+    if key == "large_infantry_squads":
+        normal = event.get("infantry_squad_size", 6)
+        err_key = large_squads_error(new_value, normal)
+        if err_key:
+            return False, t(err_key, lang, base=normal, max=MAX_SQUAD_PLAYERS)
+        new_value = {str(k): n for k, n in new_value.items()}
+
+    if key == "infantry_squad_size":
+        # Large sizes the new normal size reaches or passes merge into the normal bucket.
+        merged = {k: n for k, n in large_squads(event).items() if k <= new_value}
+        if merged:
+            event["max_infantry_squads"] = event.get("max_infantry_squads", 0) + sum(merged.values())
+            event["large_infantry_squads"] = {str(k): n for k, n in large_squads(event).items()
+                                              if k not in merged}
 
     if key == "registration_start_time":
         if new_value == "__immediate__":
@@ -4784,6 +4780,8 @@ def _scalar_hint(vtype, lang):
         return t("edit.reg_start_hint", lang)
     if vtype == "string_nullable":
         return t("edit.description_hint", lang)
+    if vtype == "large_squads":
+        return t("edit.large_squads_hint", lang)
     return ""
 
 
@@ -4792,6 +4790,7 @@ def _scalar_placeholder(vtype):
         "date": "TT.MM.JJJJ",
         "time": "HH:MM",
         "reg_start": "TT.MM.JJJJ HH:MM / now / empty",
+        "large_squads": "7:2, 9:2",
     }.get(vtype, "")
 
 
@@ -4962,7 +4961,7 @@ class EditScalarModal(ui.Modal):
             label=t("edit.input_label", lang)[:45],
             placeholder=_scalar_placeholder(vtype),
             style=discord.TextStyle.paragraph if is_long_text else discord.TextStyle.short,
-            required=vtype not in ("string_nullable", "reg_start"),
+            required=vtype not in ("string_nullable", "reg_start", "large_squads"),
             max_length=1024 if is_long_text else 200,
         )
         self.add_item(self.value_input)
@@ -6061,13 +6060,86 @@ class WizardPlayerRolesView(BaseView):
         await self._to_confirmation(interaction)
 
 
-async def _advance_after_squad_setup(interaction, guild_id, channel_id, event,
-                                     user_assignments, settings, interaction_user):
-    """Continue the wizard once the squad setup is done: show the confirmation step."""
+def _large_squad_wizard_sizes(normal_size: int) -> list:
+    """Sizes the wizard offers a large-squad count for: the largest four above the normal size."""
+    return list(range(normal_size + 1, MAX_SQUAD_PLAYERS + 1))[-4:]
+
+
+class WizardLargeSquadsView(BaseView):
+    """Wizard step: how many large infantry squads of each size (even counts, per team split)."""
+
+    def __init__(self, guild_id, channel_id, event, user_assignments, settings, interaction_user):
+        super().__init__(timeout=300, title="Wizard Large Squads")
+        self.guild_id = guild_id
+        self.channel_id = channel_id
+        self.event = event
+        self.user_assignments = user_assignments
+        self.settings = settings
+        self.interaction_user = interaction_user
+        lang = get_guild_language(guild_id)
+
+        current = large_squads(event)
+        self.sizes = _large_squad_wizard_sizes(event.get("infantry_squad_size", 6))
+        self._counts = {size: current.get(size, 0) for size in self.sizes}
+        self._selects = {}
+        for row, size in enumerate(self.sizes):  # at most 4 → rows 0-3
+            # 13 options (0, 2, ..., 24): well within Discord's 25-option cap.
+            options = [discord.SelectOption(
+                label=(t("wizard.large_squads_none", lang) if n == 0
+                       else t("wizard.large_squads_option", lang, n=n, per_team=n // 2)),
+                value=str(n), default=(n == self._counts[size])) for n in range(0, 25, 2)]
+            select = ui.Select(placeholder=t("wizard.large_squads_placeholder", lang, size=size),
+                               options=options, min_values=1, max_values=1, row=row)
+            select.callback = self._make_callback(size, select)
+            self._selects[size] = select
+            self.add_item(select)
+
+        skip_btn = ui.Button(label=t("general.skip", lang), style=discord.ButtonStyle.secondary, row=4)
+        skip_btn.callback = self._skip
+        self.add_item(skip_btn)
+
+        continue_btn = ui.Button(label=t("wizard.continue", lang), style=discord.ButtonStyle.success, row=4)
+        continue_btn.callback = self._continue
+        self.add_item(continue_btn)
+
+    def _make_callback(self, size, select):
+        async def cb(interaction):
+            self._counts[size] = int(select.values[0])
+            await interaction.response.defer()
+        return cb
+
+    async def _continue(self, interaction):
+        self.event["large_infantry_squads"] = {str(k): n for k, n in self._counts.items() if n > 0}
+        recalc_seats(self.event)
+        await _show_wizard_confirmation(interaction, self.guild_id, self.channel_id, self.event,
+                                        self.user_assignments, self.settings, self.interaction_user)
+
+    async def _skip(self, interaction):
+        await _show_wizard_confirmation(interaction, self.guild_id, self.channel_id, self.event,
+                                        self.user_assignments, self.settings, self.interaction_user)
+
+
+async def _show_wizard_confirmation(interaction, guild_id, channel_id, event,
+                                    user_assignments, settings, interaction_user):
     embed = _build_confirmation_embed(event, guild_id)
     confirm_view = WizardConfirmationView(guild_id, channel_id, event, user_assignments,
                                           settings, interaction_user)
     await interaction.response.edit_message(content=None, embed=embed, view=confirm_view)
+
+
+async def _advance_after_squad_setup(interaction, guild_id, channel_id, event,
+                                     user_assignments, settings, interaction_user):
+    """Continue the wizard once the squad setup is done: the large-squads step
+    (unless the normal size already is the maximum), then the confirmation."""
+    if event.get("infantry_squad_size", 6) < MAX_SQUAD_PLAYERS:
+        lang = get_guild_language(guild_id)
+        view = WizardLargeSquadsView(guild_id, channel_id, event, user_assignments,
+                                     settings, interaction_user)
+        content = f"**{t('wizard.large_squads_step_title', lang)}**\n{t('wizard.large_squads_step_desc', lang)}"
+        await interaction.response.edit_message(content=content, embed=None, view=view)
+        return
+    await _show_wizard_confirmation(interaction, guild_id, channel_id, event,
+                                    user_assignments, settings, interaction_user)
 
 
 # ############################# #
@@ -7401,7 +7473,7 @@ async def admin_edit_squad_cmd(interaction: discord.Interaction, squad_name: str
                 save_event(db_id, event, user_assignments)
                 if delta < 0:
                     freed_type = event["squads"][found_id].get("type")
-                    await _process_squad_waitlist(event, user_assignments, db_id, gid, cid, abs(delta), freed_type=freed_type)
+                    await _process_squad_waitlist(event, user_assignments, db_id, gid, cid, freed_type=freed_type)
             else:
                 # In per-type waitlist — update the tuple entry
                 for i, entry in enumerate(event[location]):

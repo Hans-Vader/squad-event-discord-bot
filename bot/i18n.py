@@ -1724,6 +1724,30 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "23. Stream-Links für Caster",
         "en": "23. Stream links for casters",
     },
+    "edit.property.large_squads": {
+        "de": "22. Große Squads (z. B. 7:2, 9:2)",
+        "en": "22. Large squads (e.g. 7:2, 9:2)",
+    },
+    "edit.large_squads_hint": {
+        "de": "Format: Größe:Anzahl, z. B. `7:2, 9:2` (Anzahl gerade, Größe über der normalen Größe, max. 9). 'leer'/'empty' entfernt alle großen Squads.",
+        "en": "Format: size:count, e.g. `7:2, 9:2` (even count, size above the normal size, max 9). 'empty'/'leer' removes all large squads.",
+    },
+    "edit.large_squads_none": {
+        "de": "keine",
+        "en": "none",
+    },
+    "edit.invalid_large_squads": {
+        "de": "Ungültiges Format. Nutze Größe:Anzahl, z. B. `7:2, 9:2`.",
+        "en": "Invalid format. Use size:count, e.g. `7:2, 9:2`.",
+    },
+    "edit.large_squads_size_invalid": {
+        "de": "Ungültiger Wert: Große Squads müssen größer als die normale Größe ({base}) und höchstens {max} sein.",
+        "en": "Invalid value: large squads must be bigger than the normal size ({base}) and at most {max}.",
+    },
+    "edit.large_squads_count_odd": {
+        "de": "Ungültiger Wert: Die Anzahl großer Squads je Größe muss gerade sein, damit beide Teams gleich viele haben.",
+        "en": "Invalid value: the number of large squads per size must be even so both teams get the same number.",
+    },
     "edit.bool.enabled": {
         "de": "Aktiviert",
         "en": "Enabled",
@@ -2304,6 +2328,26 @@ _STRINGS: dict[str, dict[str, str]] = {
     "wizard.squad_limit_placeholder": {
         "de": "Max. Squads pro Spieler",
         "en": "Max squads per user",
+    },
+    "wizard.large_squads_step_title": {
+        "de": "Große Squads",
+        "en": "Large squads",
+    },
+    "wizard.large_squads_step_desc": {
+        "de": "Optional: Wie viele Infanterie-Squads sollen größer als die normale Größe sein? Die Anzahl wird gleichmäßig auf beide Teams verteilt. \"Überspringen\" lässt alles bei 0.",
+        "en": "Optional: how many infantry squads should be larger than the normal size? The count is split evenly between both teams. \"Skip\" leaves everything at 0.",
+    },
+    "wizard.large_squads_placeholder": {
+        "de": "Squads mit {size} Spielern",
+        "en": "Squads of {size} players",
+    },
+    "wizard.large_squads_option": {
+        "de": "{n} Squads ({per_team} pro Team)",
+        "en": "{n} squads ({per_team} per team)",
+    },
+    "wizard.large_squads_none": {
+        "de": "Keine",
+        "en": "None",
     },
     "wizard.player_roles_select_placeholder": {
         "de": "Rollenauswahl bei Anmeldung...",

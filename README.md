@@ -14,6 +14,7 @@ A Discord bot for managing squad-based events with interactive registration, wai
 - **Guided squad registration** — Step-by-step flow with a dropdown for squad type (Infantry/Vehicle/Heli) in rep mode; type + optional multi-role picker (Squad Leader, Medic, Pilot, …) in player mode. The role picker is itself toggleable by the event creator — disable it and players pick no role and no roles show in the embed. Squad Leaders sort to the top of their squad and are routed into squads without an existing SL when capacity allows.
 - **Three squad types** — Infantry, Vehicle, and Heli squads with independent size and count limits
 - **Server slot calculation** — Organizers enter the number of infantry squads; player seats = Σ squad count × squad size over all squad types, and the server size is that plus casters. The infantry squad count is always even so both teams get the same count. Existing events and guild defaults are converted automatically
+- **Large squads** — Besides the normal infantry squad size, organizers can add extra infantry squad types with their own size (above normal, up to 9) and their own even count, e.g. `7:2, 9:2`. Set in the wizard (**Large squads** step) or via DM edit property 22. In rep mode the squad-type dropdown lists each large size with its remaining count; a full size sends the squad to the waitlist (with its size), where it waits until that size has room. In player mode new squads are opened normal size first, then the large sizes ascending
 - **Multi-squad support** — Configurable number of squads per player (1–20)
 - **Caster + squad simultaneously** — Players can register as caster AND with squads
 - **Caster stream links** — Optional per-event: casters may add a link to their stream when registering (organizers adding a caster via the admin panel get the same field for them), shown as a clickable **🔴 Stream** link behind their name in the event embed. Pressing the caster button again reopens the field to change or clear the link. Toggled by the organizer during creation and later via DM edit property 23; off by default. Links are validated (http/https only, no whitespace or brackets) so they can't break the embed markup
@@ -126,7 +127,10 @@ Event creation uses a multi-step wizard:
 **Step 6 — Squad Limit:**
 - Max squads per user (1–20) — skipped entirely when a registration-role gate is configured, because the limit is then set in the Slot Limits step
 
-**Step 7 — Confirmation:**
+**Step 7 — Large squads (skipped when the infantry squad size is already 9):**
+- One dropdown per size (the largest four sizes above the normal size) with an even count each (0–24); Skip keeps the current values
+
+**Step 8 — Confirmation:**
 - Summary embed with all settings including the computed server capacity — confirm or cancel
 
 Each step can be skipped. Server defaults from `/config_defaults` are used as starting values.
@@ -148,7 +152,7 @@ The infantry squad count must be even so both teams get the same count; an odd e
 Organizers can edit a running event via DM by clicking **Edit Event** in the admin panel. The bot sends a grouped property list:
 
 **General:** Name, Date, Time, Description
-**Squad Config:** Infantry squads (count), Max caster slots, Max vehicle/heli squads, Infantry/vehicle/heli squad size, Max squads per user
+**Squad Config:** Infantry squads (count), Large squads (`7:2, 9:2` = two squads of 7 and two of 9, property 22), Max caster slots, Max vehicle/heli squads, Infantry/vehicle/heli squad size, Max squads per user
 **Extras:** Event reminder, Registration start time, Event image, Recurrence, Duration, Spawn delay
 
 Each edit shows old → new value with a confirmation step. The event display updates automatically after each change. Edits to date/time, recurrence, duration, or spawn delay are validated — if the next recurrence would fire during the current event (start → end + spawn delay), the edit is rejected with a specific reason.

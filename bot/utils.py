@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 import discord
 from discord import Embed
 
-from capacity import MAX_SQUAD_PLAYERS, infantry_buckets, player_seats  # MAX_SQUAD_PLAYERS also re-exported for bot.py
+from capacity import MAX_SQUAD_PLAYERS, infantry_bucket_of, infantry_buckets, large_squads, player_seats  # MAX_SQUAD_PLAYERS also re-exported for bot.py
 from i18n import t
 from config import ADMIN_IDS, EVENT_TIMEZONE
 
@@ -281,13 +281,14 @@ def _max_squads_for_type(event: dict, squad_type: str) -> int:
 
 
 def infantry_size_options(event: dict) -> list:
-    """Infantry squad sizes currently offerable, as [(size, remaining), ...]
-    ascending with the base size always first."""
-    base = event.get("infantry_squad_size", 6)
-    base_max = _max_squads_for_type(event, "infantry")
-    inf_squads = [d for d in event.get("squads", {}).values()
-                  if d.get("type") == "infantry"]
-    return [(base, max(0, base_max - len(inf_squads)))]
+    """Infantry buckets as [(size, remaining), ...] in `infantry_buckets` order
+    (normal first, then large ascending); remaining = count minus registered in that bucket."""
+    used: dict = {}
+    for d in event.get("squads", {}).values():
+        if d.get("type") == "infantry":
+            b = infantry_bucket_of(event, d.get("size", 0))
+            used[b] = used.get(b, 0) + 1
+    return [(size, max(0, count - used.get(size, 0))) for size, count in infantry_buckets(event).items()]
 
 
 def _next_auto_squad_name(event: dict, squad_type: str) -> str:
@@ -336,8 +337,10 @@ def _try_place_player(event: dict, user_assignments: dict, uid: str,
         return _add_member(name, squad)
 
     existing_count = sum(1 for s in squads.values() if s.get("type") == squad_type)
-    if existing_count < _max_squads_for_type(event, squad_type):
-        size = _squad_size_for_type(event, squad_type)
+    size = _squad_size_for_type(event, squad_type)
+    if squad_type == "infantry":  # first bucket with room: normal first, then large ascending
+        size = next((sz for sz, left in infantry_size_options(event) if left > 0), None)
+    if size is not None and existing_count < _max_squads_for_type(event, squad_type):
         new_name = _next_auto_squad_name(event, squad_type)
         squads[new_name] = {
             "type": squad_type,
@@ -494,6 +497,43 @@ def _promote_player_waitlist(event: dict, user_assignments: dict, squad_type: st
         waitlist.pop(0)
         promoted.append((uid, name, placed))
     return promoted
+
+
+def _promote_rep_waitlist(event: dict, first_type: Optional[str] = None) -> list:
+    """Seat waitlisted rep squads while their bucket and the seat total have room.
+
+    Walks the type waitlists (`first_type` first) in order; a full bucket or a
+    squad that doesn't fit the free seats is skipped, not blocking later
+    entries. Infantry entries whose size is neither the normal size nor a
+    configured large size keep waiting. Returns [(name, squad_id, size), ...].
+    """
+    moved: list = []
+    order = list(_SQUAD_TYPES)
+    if first_type in order:
+        order.remove(first_type)
+        order.insert(0, first_type)
+    normal = event.get("infantry_squad_size", 6)
+    for st in order:
+        wl = event.get(_waitlist_key(st), [])
+        for entry in list(wl):
+            name, _type, size, squad_id, *rest = entry
+            if st == "infantry":
+                if size != normal and size not in large_squads(event):
+                    continue
+                has_room = dict(infantry_size_options(event)).get(size, 0) > 0
+            else:
+                registered = sum(1 for d in event.get("squads", {}).values() if d.get("type") == st)
+                has_room = registered < _max_squads_for_type(event, st)
+            if not has_room or size > event.get("max_player_slots", 0) - event.get("player_slots_used", 0):
+                continue
+            data = {"name": name, "type": st, "size": size}
+            if rest and rest[0]:
+                data["rep_name"] = rest[0]
+            event.setdefault("squads", {})[squad_id] = data
+            event["player_slots_used"] = event.get("player_slots_used", 0) + size
+            wl.remove(entry)
+            moved.append((name, squad_id, size))
+    return moved
 
 
 def _player_remove_from_waitlist(event: dict, user_id) -> Optional[str]:
@@ -1331,34 +1371,15 @@ def format_event_details(event: dict, lang: str = "de",
         size_label = "Größe" if lang == "de" else "Size"
         size_info = f"{size_label}: {size}"
         if type_key == "infantry":
-            # Oversized sizes stay permanently visible in the header, shown
-            # like the squad counts: (registered/possible).
-            oversized_counts = {}
-            base_count = 0
-            for d in squad_group.values():
-                sq_size = d.get("size", size)
-                if sq_size > size:
-                    oversized_counts[sq_size] = oversized_counts.get(sq_size, 0) + 1
-                else:
-                    base_count += 1
-            totals = {}
-            base_remaining = 0
-            for opt_size, remaining in infantry_size_options(event):
-                if opt_size == size:
-                    base_remaining = remaining
-                else:
-                    totals[opt_size] = oversized_counts.get(opt_size, 0) + remaining
-            for opt_size, n in oversized_counts.items():
-                # Exhausted sizes stay visible.
-                totals.setdefault(opt_size, n)
-            if totals:
-                # With mixed sizes, the base size gets the same counter as the
-                # oversized entries; without them it would just repeat count/max.
-                size_info = (f"({base_count}/{base_count + base_remaining}) "
-                             f"{size_label}: {size}")
-            for opt_size in sorted(totals):
-                size_info += (f" | ({oversized_counts.get(opt_size, 0)}/{totals[opt_size]}) "
-                              f"{size_label}: {opt_size}")
+            # With more than one bucket, each size shows (registered/possible).
+            options = infantry_size_options(event)
+            if len(options) > 1:
+                reg: dict = {}
+                for d in squad_group.values():
+                    b = infantry_bucket_of(event, d.get("size", size))
+                    reg[b] = reg.get(b, 0) + 1
+                size_info = " | ".join(f"({reg.get(sz, 0)}/{reg.get(sz, 0) + left}) {size_label}: {sz}"
+                                       for sz, left in options)
         name = t("embed.type_" + type_key, lang) + f" ({count}/{max_count}) [{size_info}]"
         if squad_group:
             text = ""

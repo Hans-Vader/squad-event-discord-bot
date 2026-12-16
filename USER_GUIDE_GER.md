@@ -53,7 +53,7 @@ Es gibt zwei Wege, einen Squad anzumelden:
 
 **Per Button (empfohlen):**
 1. Klicke auf **Squad** (🪖) in der Event-Anzeige
-2. Wähle den Squad-Typ im Dropdown: Infanterie, Fahrzeug oder Heli
+2. Wähle den Squad-Typ im Dropdown: Infanterie, Fahrzeug oder Heli. Hat das Event **große Squads**, wird jede große Infanterie-Größe mit ihrer verbleibenden Anzahl aufgelistet (`Infanterie (9 Spieler) · 1x`). Auch eine volle Größe lässt sich wählen: der Squad kommt mit dieser Größe auf die Warteliste und wartet, bis für diese Größe wieder Platz ist
 3. Gib im Modal den Squad-Namen ein
 4. Der Bot bestätigt die Anmeldung oder setzt den Squad auf die Warteliste
 
@@ -190,7 +190,10 @@ Im Spieler-Modus wird nur das %-Limit für Vorab-Zugang angezeigt.
 - *Vertreter-Modus:* Max. Squads pro Spieler (1–20) — wird nur gefragt, wenn **keine** Anmelde-Rolle gesetzt ist. Mit Rollen-Gate wird das Limit in Schritt 4 (Slot-Limits) festgelegt und dieser Schritt komplett übersprungen.
 - *Spieler-Modus:* Rollen-Auswahl — ob Spieler bei der Anmeldung eine Rolle im Squad (Squad Leader, Medic, Pilot, …) wählen können. **Ist sie deaktiviert, gibt es kein Rollen-Dropdown und im Embed werden keine Rollen angezeigt.** Standard: aktiviert. Kann später auch über den DM-Editor geändert werden.
 
-**Schritt 8 — Bestätigung:**
+**Schritt 8 — Große Squads (übersprungen, wenn die Infanterie-Squad-Größe bereits 9 ist):**
+- Pro Größe ein Dropdown (die vier größten Größen über der normalen Infanterie-Größe) mit einer geraden Anzahl von 0 bis 24, gleichmäßig auf beide Teams verteilt. Überspringen behält die aktuellen Werte.
+
+**Schritt 9 — Bestätigung:**
 - Zusammenfassungs-Embed mit allen Einstellungen inkl. der berechneten Server-Kapazität — Bestätigen oder Abbrechen
 
 Jeder Schritt kann übersprungen werden — ohne Auswahl werden die Server-Standardwerte verwendet. Rollen können auch nachträglich mit `/set_event_roles` konfiguriert werden.
@@ -206,6 +209,8 @@ Server-Größe              = 98
 ```
 
 Du gibst die Anzahl der Infanterie-Squads ein; sie muss **gerade** sein, damit beide Teams gleich viele Squads erhalten (eine ungerade Eingabe wird abgelehnt). Die Spielerzahl ist die Summe aus Squad-Anzahl × Squad-Größe über alle Squad-Typen, die Server-Größe ist diese Summe plus Caster. Events und Server-Standardwerte aus der Zeit vor dieser Änderung werden automatisch umgerechnet.
+
+**Große Squads:** Neben der normalen Infanterie-Squad-Größe kannst du große Infanterie-Squads mit eigener Größe (über der normalen, bis 9) und eigener gerader Anzahl anlegen, z. B. `7:2, 9:2`. Der Wizard hat dafür den Schritt **Große Squads** (übersprungen, wenn die Infanterie-Größe bereits 9 ist); später über Editor-Eintrag 22. Sie zählen wie jeder andere Squad-Typ zur Spielerzahl. Wird die normale Squad-Größe auf eine große Größe oder darüber angehoben, geht diese große Größe in die normalen Squads über. Im Spieler-Modus werden neue Squads zuerst in normaler Größe geöffnet, dann in den großen Größen aufsteigend.
 
 ### Event per DM bearbeiten
 
@@ -237,6 +242,7 @@ Organisatoren können ein laufendes Event per DM bearbeiten: Klicke im Admin-Pan
 19. Slot-Limit: Vorab-Zugang (% der Spieler-Slots)
 20. Max. Squads pro Vorab-Zugang-Rolle
 21. Rollenauswahl bei Anmeldung (Spieler-Modus, an/aus)
+22. Große Squads (Format `Größe:Anzahl`, z. B. `7:2, 9:2` — Größe über der normalen Größe und höchstens 9, Anzahl gerade; leer entfernt sie)
 23. Stream-Links für Caster (Vertreter-Modus, an/aus)
 
 Es gibt keinen separaten Bestätigungsschritt — jede Änderung greift sofort.
@@ -371,6 +377,7 @@ Die Wartelisten-Semantik ist in beiden Modi identisch — nur die Einheit unters
 
 - **Automatische Platzierung** — Wenn alle Slots eines Typs belegt sind, wird die neue Anmeldung auf die Warteliste gesetzt. Im Vertreter-Modus ist das ein ganzer Squad; im Spieler-Modus ein einzelner Spieler. Caster haben eine eigene Warteliste im Vertreter-Modus (nicht relevant im Spieler-Modus).
 - **Automatisches Nachrücken** — Sobald ein Platz frei wird (jemand meldet sich ab), rückt der nächste Warteliste-Eintrag automatisch ins Event. Im Vertreter-Modus rückt ein ganzer Squad nach, wenn er reinpasst; im Spieler-Modus rückt ein Spieler in das erste Squad mit Kapazität nach (erstellt ein neues Squad, falls nötig).
+- **Große Squads** — Ein Squad auf der Warteliste behält seine Größe. Er rückt nur nach, wenn für genau diese Größe Platz ist (eine volle große Größe blockiert spätere Einträge nicht); eine nicht mehr konfigurierte Größe wartet weiter.
 - **Reihenfolge** — First Come, First Served. Die Warteliste wird strikt von vorne nach hinten abgearbeitet.
 - **DM-Benachrichtigung** — Wenn du von der Warteliste ins Event nachrückst, erhältst du eine automatische DM. Im Vertreter-Modus erhält der Squad-Vertreter die DM; im Spieler-Modus der einzelne Spieler.
 - **Log-Channel-Eintrag** — Der Bot schreibt pro Nachrücken einen Eintrag in den Log-Kanal des Servers für den Audit-Trail.
@@ -415,7 +422,7 @@ A: Mitglieder einer Rolle mit Vorab-Zugang (oder einer Caster-Early-Access-Rolle
 A: Prüfe, ob du eine nötige Rolle hast (wenn „Rollen mit Anmeldeberechtigung" konfiguriert sind) und ob die Anmeldung bereits geöffnet ist. Eventuell hast du auch das Slot-Limit deiner Anmeldegruppe erreicht. Ohne konfigurierte Rollen kann sich jeder anmelden.
 
 **F: Wie bearbeite ich ein laufendes Event?**
-A: Klicke auf **Admin** → **Event bearbeiten**. Der Bot sendet dir eine DM mit einer Übersicht und einem Dropdown — wähle die zu ändernde Eigenschaft (insgesamt 21), bearbeite sie (die Änderung wird sofort gespeichert) und drücke **Fertig**, wenn du fertig bist.
+A: Klicke auf **Admin** → **Event bearbeiten**. Der Bot sendet dir eine DM mit einer Übersicht und einem Dropdown — wähle die zu ändernde Eigenschaft (insgesamt 22), bearbeite sie (die Änderung wird sofort gespeichert) und drücke **Fertig**, wenn du fertig bist.
 
 **F: Wie lasse ich ein Event automatisch wiederkehren?**
 A: Bearbeite das Event per DM und öffne Eigenschaft 16 (Wiederholung). Wähle einen der 12 Typen — z.B. „Alle X Wochen" für einen wöchentlichen Zyklus oder „Am letzten Sonntag des nächsten Monats" für ein monatliches Muster, das dem Wochentag deines Events folgt. Das Folgeevent wird automatisch erstellt, sobald das aktuelle endet.
