@@ -180,7 +180,7 @@ Player mode shows only the early-access % cap.
 - Caster roles/users — Who can register as caster (role gate)
 - Caster early-access roles/users — Who can register as caster **before** registration opens
 - Ping on open toggle
-- Caster stream links — whether casters may add a link to their stream when registering. Default: disabled. Can also be changed later via the DM editor (property 25)
+- Caster stream links — whether casters may add a link to their stream when registering. Default: disabled. Can also be changed later via the DM editor (property 23)
 
 **Step 6 — Timing:**
 - Event reminder — Notification X minutes before event start (0 = disabled)

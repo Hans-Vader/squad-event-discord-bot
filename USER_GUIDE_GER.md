@@ -180,7 +180,7 @@ Im Spieler-Modus wird nur das %-Limit für Vorab-Zugang angezeigt.
 - Caster Rollen/User — Wer sich als Caster anmelden darf (Rollen-Gate)
 - Caster-Early-Access Rollen/User — Wer sich als Caster **vor** Anmeldungsstart anmelden darf
 - Ping bei Öffnung
-- Caster-Stream-Links — ob Caster bei der Anmeldung einen Link zu ihrem Stream angeben dürfen. Standard: deaktiviert. Kann später auch über den DM-Editor geändert werden (Eigenschaft 25)
+- Caster-Stream-Links — ob Caster bei der Anmeldung einen Link zu ihrem Stream angeben dürfen. Standard: deaktiviert. Kann später auch über den DM-Editor geändert werden (Eigenschaft 23)
 
 **Schritt 6 — Timing:**
 - Event-Erinnerung — Benachrichtigung X Minuten vor Event-Start (0 = deaktiviert)
