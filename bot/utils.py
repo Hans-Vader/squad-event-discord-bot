@@ -1424,6 +1424,20 @@ def generate_squad_id(squad_name: str, current_squads: int) -> str:
 # Event summary (for log channel before deletion/expiry)
 # ---------------------------------------------------------------------------
 
+def format_minutes(minutes, lang: str = "de") -> str:
+    """Render a minute count readably: 1440 -> '1 Tag', 90 -> '1 Std. 30 Min.'."""
+    days, rest = divmod(int(minutes), 1440)
+    hours, mins = divmod(rest, 60)
+    parts = []
+    if days:
+        parts.append(t("unit.day" if days == 1 else "unit.days", lang, n=days))
+    if hours:
+        parts.append(t("unit.hours", lang, n=hours))
+    if mins or not parts:
+        parts.append(t("unit.minutes", lang, n=mins))
+    return " ".join(parts)
+
+
 def build_event_summary_embed(event: dict, lang: str = "de") -> Embed:
     """Build a summary embed for a completed/expired/deleted event."""
     embed = Embed(
@@ -1536,10 +1550,10 @@ def format_event_details(event: dict, lang: str = "de",
     if reminder_minutes:
         if event.get("event_reminder_sent", False):
             embed.add_field(name=t("embed.reminder", lang),
-                            value=t("embed.reminder_sent", lang, minutes=reminder_minutes), inline=True)
+                            value=t("embed.reminder_sent", lang, minutes=format_minutes(reminder_minutes, lang)), inline=True)
         else:
             embed.add_field(name=t("embed.reminder", lang),
-                            value=t("embed.reminder_value", lang, minutes=reminder_minutes), inline=True)
+                            value=t("embed.reminder_value", lang, minutes=format_minutes(reminder_minutes, lang)), inline=True)
 
     # Slot overview
     server_cap = event.get("server_max_players", 100)

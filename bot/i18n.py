@@ -733,16 +733,20 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "🔔 Reminder",
     },
     "embed.reminder_value": {
-        "de": "{minutes} Min. vor Start",
-        "en": "{minutes} min before start",
+        "de": "{minutes} vor Start",
+        "en": "{minutes} before start",
     },
+    "unit.day": {"de": "{n} Tag", "en": "{n} day"},
+    "unit.days": {"de": "{n} Tage", "en": "{n} days"},
+    "unit.hours": {"de": "{n} Std.", "en": "{n} h"},
+    "unit.minutes": {"de": "{n} Min.", "en": "{n} min"},
     "embed.no_squad_leader": {
         "de": "kein Squad Leader",
         "en": "no Squad Leader",
     },
     "embed.reminder_sent": {
-        "de": "{minutes} Min. vorher (gesendet)",
-        "en": "{minutes} min before (sent)",
+        "de": "{minutes} vorher (gesendet)",
+        "en": "{minutes} before (sent)",
     },
     "embed.server_overview": {
         "de": "🖥️ Server",
@@ -2582,14 +2586,6 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
 
     # ── Reminder ─────────────────────────────────────────────────────────
-    "reminder.set": {
-        "de": "Erinnerung auf **{minutes} Minuten** vor Event-Start gesetzt.",
-        "en": "Reminder set to **{minutes} minutes** before event start.",
-    },
-    "reminder.disabled": {
-        "de": "Event-Erinnerung deaktiviert.",
-        "en": "Event reminder disabled.",
-    },
     "reminder.event_starting_soon": {
         "de": "**{name}** startet <t:{ts}:R>!\nEvent-Start: <t:{ts}:f>",
         "en": "**{name}** starts <t:{ts}:R>!\nEvent start: <t:{ts}:f>",
@@ -2597,10 +2593,6 @@ _STRINGS: dict[str, dict[str, str]] = {
     "reminder.thread_name": {
         "de": "Erinnerung – {name}",
         "en": "Reminder – {name}",
-    },
-    "log.reminder_set": {
-        "de": "Erinnerung gesetzt: {user} hat {minutes} Min. vor Event-Start gesetzt",
-        "en": "Reminder set: {user} set {minutes} min before event start",
     },
 
     # ── Role management ──────────────────────────────────────────────────

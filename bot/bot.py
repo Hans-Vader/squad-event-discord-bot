@@ -38,7 +38,7 @@ from utils import (
     parse_registration_start, compute_reg_start_15th, generate_squad_id,
     compute_next_occurrence, compute_event_start, compute_event_end,
     validate_recurrence_fits,
-    format_event_details, build_event_summary_embed,
+    format_event_details, build_event_summary_embed, format_minutes,
     send_to_log_channel, set_log_channel, get_log_channel,
     export_log_file, clear_log_file, logger,
     resolve_event_defaults, role_label, role_emoji, set_application_emojis,
@@ -4180,6 +4180,8 @@ def _format_property_value(event, key, vtype, lang):
     val = event.get(key)
     if key == "dont_waste_max_squads" and not val:
         return t("edit.max_unlimited", lang)
+    if key == "event_reminder_minutes" and val:
+        return format_minutes(val, lang)
     if vtype == "bool":
         return t("edit.bool.enabled", lang) if val else t("edit.bool.disabled", lang)
     if vtype in ("string", "string_nullable"):
@@ -6317,7 +6319,7 @@ def _build_confirmation_embed(event: dict, guild_id: int) -> discord.Embed:
 
     reminder_minutes = event.get("event_reminder_minutes")
     if reminder_minutes and reminder_minutes > 0:
-        reminder_val = t(f"wizard.reminder_{reminder_minutes}", lang)
+        reminder_val = t("embed.reminder_value", lang, minutes=format_minutes(reminder_minutes, lang))
     else:
         reminder_val = t("wizard.reminder_none", lang)
     embed.add_field(name=t("wizard.summary_reminder", lang), value=reminder_val, inline=True)
