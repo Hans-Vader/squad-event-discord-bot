@@ -4679,6 +4679,9 @@ async def _reshow_overview_dm(user_id, guild_id, channel_id, db_id, lang, note=N
 
 # ── Persist + apply ────────────────────────────────────────────────────────
 
+_refit_notify_tasks = set()  # strong refs so pending notifications are not garbage-collected
+
+
 async def _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
                               confirmed=False):
     """Validate + save one property edit under the guild lock.
@@ -4720,8 +4723,13 @@ async def _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang
               property=t(label_key, lang), name=event_name),
             guild=guild)
     if result and (result.removed_squads or result.moved or result.waitlisted or result.promoted):
-        await _notify_refit(guild, guild_id, channel_id, event, user_assignments, result, lang,
-                            user=editor_name, prop_label=t(label_key, lang))
+        # Background task: the DMs are slow and the editor must answer its interaction
+        # within 3 seconds. `event`/`user_assignments` are local to this call.
+        task = asyncio.create_task(_notify_refit(
+            guild, guild_id, channel_id, event, user_assignments, result, lang,
+            user=editor_name, prop_label=t(label_key, lang)))
+        _refit_notify_tasks.add(task)
+        task.add_done_callback(_refit_notify_tasks.discard)
     return "ok", recalc_value
 
 

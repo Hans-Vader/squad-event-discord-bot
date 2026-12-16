@@ -69,7 +69,7 @@ class TestPersistRefit(unittest.TestCase):
         self.assertEqual(status, "ok")
         ev = self._reload()
         self.assertEqual((len(ev["squads"]), len(ev["infantry_waitlist"])), (2, 8))
-        bot._notify_refit.assert_awaited_once()
+        bot._notify_refit.assert_called_once()
 
     def test_grow_saves_without_confirmation(self):
         status, _ = _run(bot._persist_event_edit(GUILD, CH, self.db_id, self._prop(), 6, "en", "t"))
