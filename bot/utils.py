@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -20,7 +21,9 @@ from zoneinfo import ZoneInfo
 import discord
 from discord import Embed
 
-from capacity import MAX_SQUAD_PLAYERS, infantry_bucket_of, infantry_buckets, large_squads, player_seats  # MAX_SQUAD_PLAYERS also re-exported for bot.py
+from capacity import (MAX_SQUAD_PLAYERS,  # also re-exported for bot.py
+                      capacity_config, infantry_bucket_of, infantry_buckets, large_squads, player_seats,
+                      size_changes)
 from i18n import t
 from config import ADMIN_IDS, EVENT_TIMEZONE
 
@@ -698,6 +701,116 @@ def _rebalance_squad_leaders(event: dict, user_assignments: dict) -> list:
             user_assignments[sl["user_id"]] = [name]
         moved.append((sl.get("user_id"), sl.get("name"), name))
     return moved
+
+
+@dataclass
+class RefitResult:
+    """Outcome of `refit_after_edit`. The editor asks for confirmation when a
+    seated player/team was displaced or a squad removed."""
+    removed_squads: list[str] = field(default_factory=list)            # player mode: raw names ("Infantry 3")
+    moved: list[tuple[str, str, str]] = field(default_factory=list)     # player: (uid, name, new_squad)
+    waitlisted: list[tuple[str, str, str]] = field(default_factory=list)  # (uid | squad_id, name, squad_type)
+    promoted: list[tuple] = field(default_factory=list)  # player: (uid, name, squad); rep: (squad_name, squad_id, size)
+
+    @property
+    def needs_confirmation(self) -> bool:
+        return bool(self.removed_squads or self.moved or self.waitlisted)
+
+
+def refit_after_edit(event: dict, user_assignments: dict, before: dict) -> RefitResult:
+    """Re-fit squads and waitlists after an organizer changed a squad size or count.
+
+    `event` already holds the new config and recalculated seats; `before` is
+    `capacity_config(event)` from before the edit. Squads of a changed size
+    take the new size (deviating sizes keep theirs); squads over their
+    bucket's count go (player: highest-numbered, rep: newest); player squads
+    hand members over their size to the waitlist. Everyone displaced goes to
+    the FRONT of their type's waitlist, then the normal promotion runs. Rep
+    teams never move on a resize; teams of a removed large size wait until it
+    exists again. `promoted` lists only those who were waiting before the edit.
+    """
+    after = capacity_config(event)
+    changes = size_changes(before, after)
+    squads = event.setdefault("squads", {})
+    player = event.get("mode") == "player"
+    result = RefitResult()
+
+    # Resize: one lookup per squad from its ORIGINAL size, so chained pairs
+    # (7→8, 8→9) apply once. None = size removed → the squad goes.
+    marked, resized = set(), set()
+    for name, squad in squads.items():
+        key = (squad.get("type"), squad.get("size"))
+        if key in changes:
+            if changes[key] is None:
+                marked.add(name)
+            else:
+                squad["size"] = changes[key]
+                resized.add(name)
+    if not player:  # rep waitlist entries follow; a removed size keeps waiting as is
+        for st in _SQUAD_TYPES:
+            wl = event.get(_waitlist_key(st), [])
+            for i, entry in enumerate(wl):
+                new = changes.get((st, entry[2]))
+                if new is not None:
+                    wl[i] = (*entry[:2], new, *entry[3:])
+
+    # Count overflow per bucket (deviating infantry sizes count as normal).
+    caps = {("infantry", k): n for k, n in infantry_buckets(after).items()}
+    caps.update({(st, None): after[f"max_{st}_squads"] for st in ("vehicle", "heli")})
+    buckets: dict = {}
+    for name, squad in squads.items():
+        st = squad.get("type")
+        if name not in marked and st in _SQUAD_TYPES:
+            k = infantry_bucket_of(after, squad["size"]) if st == "infantry" else None
+            buckets.setdefault((st, k), []).append(name)
+    for key, names in buckets.items():
+        if player:  # player: highest-numbered go; rep: newest (dict order) go
+            names.sort(key=_squad_number_key)
+        marked.update(names[caps.get(key, 0):])
+
+    # Collect the displaced in waitlist order: (uid | squad_id, name, type, entry).
+    displaced: list = []
+    if player:
+        def by_number(names):
+            return sorted(names, key=lambda n: (squads[n].get("type", ""), _squad_number_key(n)))
+        result.removed_squads = by_number(marked)
+        out = [(n, m) for n in result.removed_squads for m in squads[n].get("members", [])]
+        # Last-joined members over the new size; a squad that was already over
+        # its size (e.g. /admin_edit_squad) is not this edit's doing.
+        for n in by_number(resized - marked):
+            members = squads[n].get("members", [])
+            out += [(n, m) for m in members[squads[n]["size"]:]]
+            del members[squads[n]["size"]:]
+        for n, m in out:
+            uid, st = m.get("user_id"), squads[n]["type"]
+            user_assignments.pop(uid, None)
+            displaced.append((uid, m.get("name"), st,
+                              (m.get("name"), st, 1, uid, m.get("name"), _get_member_roles(m))))
+    else:
+        for sid in [s for s in squads if s in marked]:  # registration order
+            d = squads[sid]
+            displaced.append((sid, d.get("name"), d["type"],
+                              (d.get("name"), d["type"], d["size"], sid, d.get("rep_name", ""))))
+    for name in marked:
+        del squads[name]
+
+    for *_, st, entry in reversed(displaced):  # front of the waitlist, order kept
+        event.setdefault(_waitlist_key(st), []).insert(0, entry)
+    event["player_slots_used"] = sum(len(s.get("members", [])) if player else s.get("size", 0)
+                                     for s in squads.values())
+
+    if player:
+        promos = [p for st in _SQUAD_TYPES for p in _promote_player_waitlist(event, user_assignments, st)]
+        displaced_ids = {d[0] for d in displaced}
+        seated = {p[0] for p in promos}
+        result.moved = [p for p in promos if p[0] in displaced_ids]
+        result.promoted = [p for p in promos if p[0] not in displaced_ids]
+        result.waitlisted = [d[:3] for d in displaced if d[0] not in seated]
+        _rebalance_squad_leaders(event, user_assignments)
+    else:
+        result.promoted = _promote_rep_waitlist(event)
+        result.waitlisted = [d[:3] for d in displaced]
+    return result
 
 
 def _player_waitlist_type(event: dict, user_id) -> Optional[str]:
