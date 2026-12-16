@@ -49,8 +49,9 @@ from utils import (
     _player_current_assignment, _select_tentative,
     consolidate_all_player_squads, _player_move, _squad_number_key, _get_member_roles,
     build_event_ics, _ics_slug,
-    infantry_size_options, MAX_SQUAD_PLAYERS,
+    infantry_size_options, MAX_SQUAD_PLAYERS, _max_squads_for_type,
 )
+from capacity import migrate_event_capacity, recalc_seats, player_seats, format_infantry_layout
 from i18n import t, SUPPORTED_LANGUAGES, get_language_name
 
 # ---------------------------------------------------------------------------
@@ -116,13 +117,13 @@ _EDIT_PROPERTIES = [
     (2,  "date",                   "edit.property.date",            "date",            None),
     (3,  "time",                   "edit.property.time",            "time",            None),
     (4,  "description",            "edit.property.description",     "string_nullable", None),
-    (5,  "server_max_players",     "edit.property.server_max",      "int",             "recalc_slots"),
+    (5,  "max_infantry_squads",    "edit.property.infantry_squads", "int_zero",        "recalc_slots"),
     (6,  "max_caster_slots",       "edit.property.max_casters",     "int_zero",        "recalc_slots"),
-    (7,  "max_vehicle_squads",     "edit.property.max_vehicles",    "int_zero",        None),
-    (8,  "max_heli_squads",        "edit.property.max_helis",       "int_zero",        None),
-    (9,  "infantry_squad_size",    "edit.property.infantry_size",   "int",             None),
-    (10, "vehicle_squad_size",     "edit.property.vehicle_size",    "int",             None),
-    (11, "heli_squad_size",        "edit.property.heli_size",       "int",             None),
+    (7,  "max_vehicle_squads",     "edit.property.max_vehicles",    "int_zero",        "recalc_slots"),
+    (8,  "max_heli_squads",        "edit.property.max_helis",       "int_zero",        "recalc_slots"),
+    (9,  "infantry_squad_size",    "edit.property.infantry_size",   "int",             "recalc_slots"),
+    (10, "vehicle_squad_size",     "edit.property.vehicle_size",    "int",             "recalc_slots"),
+    (11, "heli_squad_size",        "edit.property.heli_size",       "int",             "recalc_slots"),
     (12, "max_squads_per_user",    "edit.property.max_squads_user", "int",             None),
     (13, "event_reminder_minutes", "edit.property.reminder",        "int_nullable",    None),
     (14, "registration_start_time","edit.property.reg_start",       "reg_start",       None),
@@ -152,7 +153,7 @@ def _get_guild_lock(guild_id: int) -> asyncio.Lock:
 # ---------------------------------------------------------------------------
 # (num, key, label_key, vtype, special)  — special always None for guild defaults
 _GUILD_EDIT_PROPERTIES = [
-    (1,  "server_max_players",             "config_defaults.prop.server_max_players",           "int",      None),
+    (1,  "max_infantry_squads",            "config_defaults.prop.max_infantry_squads",          "int_zero", None),
     (2,  "max_caster_slots",               "config_defaults.prop.max_caster_slots",              "int_zero", None),
     (3,  "max_vehicle_squads",             "config_defaults.prop.max_vehicle_squads",            "int_zero", None),
     (4,  "max_heli_squads",                "config_defaults.prop.max_heli_squads",               "int_zero", None),
@@ -486,6 +487,8 @@ def _ensure_event_keys(event: dict):
         if not _wl or not any(_is_legacy(e) for e in _wl):
             continue
         event[_key] = [tuple(e[:2]) + tuple(e[3:]) if _is_legacy(e) else e for e in _wl]
+
+    migrate_event_capacity(event)
 
 # ---------------------------------------------------------------------------
 # Helper: user assignments
@@ -927,39 +930,14 @@ def _get_squad_sizes(event: dict) -> dict:
     }
 
 
-def _get_max_infantry_squads(event: dict) -> int:
-    server_cap = event.get("server_max_players", 100)
-    max_casters = event.get("max_caster_slots", 2)
-    max_vehicles = event.get("max_vehicle_squads", 6)
-    max_helis = event.get("max_heli_squads", 2)
-    veh_size = event.get("vehicle_squad_size", 2)
-    heli_size = event.get("heli_squad_size", 1)
-    inf_size = event.get("infantry_squad_size", 6)
-    remaining = server_cap - max_casters - (max_vehicles * veh_size) - (max_helis * heli_size)
-    count = remaining // inf_size if inf_size > 0 else 0
-    # The infantry cap is always even so both teams get the same squad count.
-    if count >= 2:
-        count -= count % 2
-    return count
-
-
 def _count_registered_squads_of_type(event: dict, squad_type: str) -> int:
     """Count registered (not waitlisted) squads of the given type."""
     return sum(1 for d in event.get("squads", {}).values() if d.get("type") == squad_type)
 
 
-def _get_max_squads_for_type(event: dict, squad_type: str) -> int:
-    """Return the max squad count for the given type."""
-    if squad_type == "vehicle":
-        return event.get("max_vehicle_squads", 6)
-    elif squad_type == "heli":
-        return event.get("max_heli_squads", 2)
-    return _get_max_infantry_squads(event)
-
-
 def _is_squad_type_full(event: dict, squad_type: str) -> bool:
     """Check if a squad type has reached its registration limit."""
-    return _count_registered_squads_of_type(event, squad_type) >= _get_max_squads_for_type(event, squad_type)
+    return _count_registered_squads_of_type(event, squad_type) >= _max_squads_for_type(event, squad_type)
 
 
 SQUAD_TYPES = ("infantry", "vehicle", "heli")
@@ -4409,6 +4387,9 @@ def _apply_property_change(event, key, vtype, special, new_value, lang):
             and new_value > MAX_SQUAD_PLAYERS):
         return False, t("edit.squad_size_max", lang, max=MAX_SQUAD_PLAYERS)
 
+    if key == "max_infantry_squads" and new_value % 2:
+        return False, t("edit.infantry_squads_odd", lang)
+
     if key == "registration_start_time":
         if new_value == "__immediate__":
             event["registration_open"] = True
@@ -4448,7 +4429,7 @@ def _apply_property_change(event, key, vtype, special, new_value, lang):
         event[key] = new_value
 
     if special == "recalc_slots":
-        event["max_player_slots"] = event["server_max_players"] - event["max_caster_slots"]
+        recalc_seats(event)
 
     return True, None
 
@@ -4639,6 +4620,8 @@ async def _persist_guild_edit(guild_id, prop, new_value, lang, editor_name):
         if (key in ("infantry_squad_size", "vehicle_squad_size", "heli_squad_size")
                 and isinstance(new_value, int) and new_value > MAX_SQUAD_PLAYERS):
             return "error", t("edit.squad_size_max", lang, max=MAX_SQUAD_PLAYERS)
+        if key == "max_infantry_squads" and isinstance(new_value, int) and new_value % 2:
+            return "error", t("edit.infantry_squads_odd", lang)
         settings[key] = new_value
         save_guild_settings(guild_id, settings)
     guild = bot.get_guild(guild_id)
@@ -6167,26 +6150,17 @@ def _build_confirmation_embed(event: dict, guild_id: int) -> discord.Embed:
         embed.add_field(name=t("wizard.summary_spawn_offset", lang),
                         value=_format_spawn_offset_value(event.get("spawn_offset_minutes"), lang), inline=True)
 
-    # Calculate unused slots for confirmation summary
-    _cap = event.get("server_max_players", 100)
     _max_casters = event.get("max_caster_slots", 2)
     _inf_size = event.get("infantry_squad_size", 6)
     _veh_size = event.get("vehicle_squad_size", 2)
     _heli_size = event.get("heli_squad_size", 1)
     _max_veh = event.get("max_vehicle_squads", 6)
     _max_heli = event.get("max_heli_squads", 2)
-    _veh_slots = _max_veh * _veh_size
-    _heli_slots = _max_heli * _heli_size
-    _inf_pool = _cap - _max_casters - _veh_slots - _heli_slots
-    _max_inf = _inf_pool // _inf_size if _inf_size > 0 else 0
-    # The infantry cap is always even so both teams get the same squad count.
-    if _max_inf >= 2:
-        _max_inf -= _max_inf % 2
-    _unused = _cap - _max_casters - (_max_inf * _inf_size) - _veh_slots - _heli_slots
-    _unused_label = "Ungenutzt" if lang == "de" else "Unused"
+    _cap = player_seats(event) + _max_casters
 
     server_info = (
         f"**{t('settings.server_max_players', lang)}:** {_cap}\n"
+        f"**{t('settings.infantry_squads', lang)}:** {format_infantry_layout(event)}\n"
         f"**{t('settings.infantry_squad_size', lang)}:** {_inf_size}\n"
         f"**{t('settings.vehicle_squad_size', lang)}:** {_veh_size}\n"
         f"**{t('settings.heli_squad_size', lang)}:** {_heli_size}\n"
@@ -6195,8 +6169,6 @@ def _build_confirmation_embed(event: dict, guild_id: int) -> discord.Embed:
         f"**{t('settings.max_caster_slots', lang)}:** {_max_casters}\n"
         f"**{t('settings.max_squads_per_user', lang)}:** {event.get('max_squads_per_user', '?')}"
     )
-    if _unused > 0:
-        server_info += f"\n**{_unused_label}:** {_unused}"
     embed.add_field(name=t("wizard.summary_server", lang), value=server_info, inline=False)
 
     none_text = t("wizard.summary_none", lang)
@@ -6383,12 +6355,11 @@ class EventServerConfigModal(ui.Modal):
         self.author = author
 
         mode = parsed.get("mode", "rep")
-        seat_label_key = "event.seats_label" if mode == "player" else "event.server_max_label"
-        self.server_max = ui.TextInput(
-            label=t(seat_label_key, lang),
-            default=str(settings.get("server_max_players", 100)),
-            required=True, max_length=5)
-        self.add_item(self.server_max)
+        self.infantry_squads = ui.TextInput(
+            label=t("event.infantry_squads_label", lang),
+            default=str(settings.get("max_infantry_squads", 14)),
+            required=True, max_length=3)
+        self.add_item(self.infantry_squads)
 
         # Caster slot field only in rep mode — player mode has no casters.
         if mode != "player":
@@ -6428,7 +6399,7 @@ class EventServerConfigModal(ui.Modal):
         # Parse and validate all fields
         mode = self.parsed.get("mode", "rep")
         try:
-            server_max = int(self.server_max.value.strip())
+            infantry_squads = int(self.infantry_squads.value.strip())
             max_casters = 0 if mode == "player" else int(self.max_casters.value.strip())
             max_veh = int(self.max_vehicles.value.strip())
             max_heli = int(self.max_helis.value.strip())
@@ -6438,6 +6409,9 @@ class EventServerConfigModal(ui.Modal):
 
         if max_veh < 0 or max_heli < 0:
             await interaction.response.send_message(t("event.invalid_time", lang), ephemeral=True)
+            return
+        if infantry_squads < 0 or infantry_squads % 2:
+            await interaction.response.send_message(t("event.invalid_infantry_squads", lang), ephemeral=True)
             return
 
         # Parse combined squad sizes
@@ -6465,7 +6439,7 @@ class EventServerConfigModal(ui.Modal):
             description=self.parsed["description"],
             registration_open=self.parsed["reg_open"],
             registration_start_time=self.parsed["reg_start_time"],
-            server_max_players=server_max,
+            max_infantry_squads=infantry_squads,
             max_caster_slots=max_casters,
             infantry_squad_size=inf_size,
             vehicle_squad_size=veh_size,

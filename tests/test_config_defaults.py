@@ -100,10 +100,10 @@ class TestGuildTargetLoad(unittest.TestCase):
 
     def test_load_returns_saved_settings(self):
         settings = dict(DEFAULT_GUILD_SETTINGS)
-        settings["server_max_players"] = 200
+        settings["max_infantry_squads"] = 20
         save_guild_settings(GUILD_ID, settings)
         obj = bot._GUILD_TARGET.load(GUILD_ID, 0, None)
-        self.assertEqual(obj["server_max_players"], 200)
+        self.assertEqual(obj["max_infantry_squads"], 20)
 
 
 class TestPersistGuildEdit(unittest.TestCase):
@@ -127,15 +127,15 @@ class TestPersistGuildEdit(unittest.TestCase):
         return next(p for p in bot._GUILD_EDIT_PROPERTIES if p[1] == key)
 
     def test_happy_path_ok_and_reloads(self):
-        prop = self._prop("server_max_players")
+        prop = self._prop("max_infantry_squads")
         # Stub bot.get_guild → None to skip log channel
         with patch.object(bot.bot, "get_guild", return_value=None):
             status, payload = _run(
-                bot._persist_guild_edit(GUILD_ID, prop, 150, "en", "tester"))
+                bot._persist_guild_edit(GUILD_ID, prop, 16, "en", "tester"))
         self.assertEqual(status, "ok")
         self.assertIsNone(payload)
         reloaded = get_guild_settings(GUILD_ID)
-        self.assertEqual(reloaded["server_max_players"], 150)
+        self.assertEqual(reloaded["max_infantry_squads"], 16)
 
     def test_max_vehicle_squads_zero_succeeds_for_defaults(self):
         """max_vehicle_squads=0 must succeed for guild defaults (no event guard)."""
@@ -147,17 +147,30 @@ class TestPersistGuildEdit(unittest.TestCase):
         reloaded = get_guild_settings(GUILD_ID)
         self.assertEqual(reloaded["max_vehicle_squads"], 0)
 
-    def test_server_max_players_zero_returns_error(self):
-        """int type: 0 is below min=1 → error."""
-        prop = self._prop("server_max_players")
+    def test_max_infantry_squads_odd_returns_error(self):
+        prop = self._prop("max_infantry_squads")
         with patch.object(bot.bot, "get_guild", return_value=None):
             status, payload = _run(
-                bot._persist_guild_edit(GUILD_ID, prop, 0, "en", "tester"))
+                bot._persist_guild_edit(GUILD_ID, prop, 15, "en", "tester"))
         self.assertEqual(status, "error")
         self.assertIsNotNone(payload)
-        # Value must NOT have been saved
-        reloaded = get_guild_settings(GUILD_ID)
-        self.assertNotEqual(reloaded["server_max_players"], 0)
+        self.assertNotEqual(get_guild_settings(GUILD_ID)["max_infantry_squads"], 15)
+
+    def test_max_infantry_squads_zero_ok(self):
+        prop = self._prop("max_infantry_squads")
+        with patch.object(bot.bot, "get_guild", return_value=None):
+            status, _payload = _run(
+                bot._persist_guild_edit(GUILD_ID, prop, 0, "en", "tester"))
+        self.assertEqual(status, "ok")
+        self.assertEqual(get_guild_settings(GUILD_ID)["max_infantry_squads"], 0)
+
+    def test_legacy_settings_derive_infantry_count(self):
+        legacy = {k: v for k, v in DEFAULT_GUILD_SETTINGS.items() if k != "max_infantry_squads"}
+        legacy["server_max_players"] = 200
+        save_guild_settings(GUILD_ID, legacy)
+        loaded = get_guild_settings(GUILD_ID)
+        self.assertEqual(loaded["max_infantry_squads"], 30)  # (200-2-12-2)//6 = 30
+        self.assertNotIn("server_max_players", loaded)
 
     def test_negative_int_zero_returns_error(self):
         """int_zero type: negative values are rejected."""
@@ -221,6 +234,35 @@ class TestEventPathRegression(unittest.TestCase):
             self.assertIs(result, bot._EVENT_TARGET)
         finally:
             bot._active_edit_sessions.pop(user_id, None)
+
+
+class TestEventBuildersDeriveSeats(unittest.TestCase):
+    """build_default_event / clone_event_for_recurrence derive seats from squad counts."""
+
+    def test_build_default_event_uses_infantry_count(self):
+        ev = database.build_default_event(
+            DEFAULT_GUILD_SETTINGS, "E", "01.01.2099", "20:00", max_infantry_squads=10)
+        self.assertEqual(ev["max_infantry_squads"], 10)
+        self.assertEqual(ev["max_player_slots"], 10 * 6 + 6 * 2 + 2 * 1)
+        self.assertEqual(ev["server_max_players"], ev["max_player_slots"] + 2)
+
+    def test_clone_carries_counts_and_recalculates(self):
+        from datetime import datetime
+        ev = database.build_default_event(
+            DEFAULT_GUILD_SETTINGS, "E", "01.01.2099", "20:00",
+            max_infantry_squads=10, large_infantry_squads={"9": 2})
+        cloned = database.clone_event_for_recurrence(ev, datetime(2099, 1, 8, 20, 0))
+        self.assertEqual(cloned["large_infantry_squads"], {"9": 2})
+        self.assertEqual(cloned["max_player_slots"], 10 * 6 + 2 * 9 + 6 * 2 + 2 * 1)
+
+    def test_clone_migrates_legacy_event(self):
+        from datetime import datetime
+        legacy = {"name": "E", "date": "01.01.2099", "time": "20:00", "server_max_players": 100,
+                  "max_caster_slots": 2, "max_vehicle_squads": 6, "max_heli_squads": 2,
+                  "infantry_squad_size": 6, "vehicle_squad_size": 2, "heli_squad_size": 1}
+        cloned = database.clone_event_for_recurrence(legacy, datetime(2099, 1, 8, 20, 0))
+        self.assertEqual(cloned["max_infantry_squads"], 14)
+        self.assertEqual(cloned["server_max_players"], 14 * 6 + 12 + 2 + 2)
 
 
 class TestConfigDefaultsI18nKeys(unittest.TestCase):

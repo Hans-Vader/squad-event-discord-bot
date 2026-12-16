@@ -184,7 +184,7 @@ def _squads_after_edit():
             _m("s3", "S3", ["Squad Leader"]), _m("e", "E")]},
     }
     event, ua = _event(squads), _ua(squads)
-    event["max_player_slots"] = 50
+    event["max_infantry_squads"] = 8
     event["player_slots_used"] = 8
     for uid in ("c", "d"):
         assert utils._player_move(event, ua, uid, "Infantry 2") == "moved"
@@ -249,7 +249,7 @@ class AfterEditTests(unittest.TestCase):
             "Infantry 2": {"type": "infantry", "size": 6, "members": [_m("q1", "Q1"), _m("q2", "Q2")]},
         }
         event, ua = _event(squads), _ua(squads)
-        event["max_player_slots"] = 50
+        event["max_infantry_squads"] = 8
         utils._player_unregister(event, ua, "p0")
         self.assertEqual(ua["q2"], ["Infantry 2"])  # nobody pulled over
         self.assertEqual(utils._player_register(event, ua, "n", "N", "infantry"),

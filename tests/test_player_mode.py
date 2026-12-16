@@ -31,14 +31,14 @@ except ImportError:
     dotenv_stub.load_dotenv = lambda *a, **kw: None
     sys.modules["dotenv"] = dotenv_stub
 
+import capacity  # noqa: E402
 import utils  # noqa: E402
 
 
-def _make_event(seats=17, inf=6, veh=2, heli=1, max_veh=2, max_heli=1):
-    veh_slots = max_veh * veh
-    heli_slots = max_heli * heli
-    return {
-        "max_player_slots": seats,
+def _make_event(inf_squads=2, inf=6, veh=2, heli=1, max_veh=2, max_heli=1, large=None):
+    event = {
+        "max_infantry_squads": inf_squads,
+        "large_infantry_squads": large or {},
         "infantry_squad_size": inf,
         "vehicle_squad_size": veh,
         "heli_squad_size": heli,
@@ -49,13 +49,21 @@ def _make_event(seats=17, inf=6, veh=2, heli=1, max_veh=2, max_heli=1):
         "vehicle_waitlist": [],
         "heli_waitlist": [],
     }
+    capacity.recalc_seats(event)
+    return event
 
 
 class CapacityTest(unittest.TestCase):
-    def test_infantry_cap_from_remaining_seats(self):
-        # 17 - 4 (veh) - 1 (heli) = 12 / 6 = 2 infantry squads
+    def test_infantry_cap_from_configured_count(self):
+        # max_infantry_squads drives the cap; seats are derived: 2*6 + 2*2 + 1*1
         event = _make_event()
         self.assertEqual(utils._max_squads_for_type(event, "infantry"), 2)
+        self.assertEqual(event["max_player_slots"], 17)
+
+    def test_infantry_cap_includes_large_squads(self):
+        event = _make_event(inf_squads=2, large={"9": 2})
+        self.assertEqual(utils._max_squads_for_type(event, "infantry"), 4)
+        self.assertEqual(event["max_player_slots"], 2 * 6 + 2 * 9 + 2 * 2 + 1)
 
     def test_vehicle_and_heli_caps_direct(self):
         event = _make_event()
@@ -63,9 +71,10 @@ class CapacityTest(unittest.TestCase):
         self.assertEqual(utils._max_squads_for_type(event, "heli"), 1)
 
     def test_infantry_cap_with_no_remainder(self):
-        # 12 seats, 2 veh × 2 = 4, 0 heli. Remaining = 8 → 8/6 = 1 infantry squad
-        event = _make_event(seats=12, max_veh=2, max_heli=0, heli=1)
+        # 1 infantry squad configured, 2 veh × 2, 0 heli → 10 seats
+        event = _make_event(inf_squads=1, max_veh=2, max_heli=0, heli=1)
         self.assertEqual(utils._max_squads_for_type(event, "infantry"), 1)
+        self.assertEqual(event["max_player_slots"], 10)
 
 
 class RegisterTest(unittest.TestCase):
@@ -246,7 +255,7 @@ class UnregisterAndCompactTest(unittest.TestCase):
         """Regression: when promoting from the waitlist, an entry that can't be
         placed (because capacity fills mid-promote) must NOT be duplicated."""
         # Heli: 1 squad, size 1. Max players per type = 1.
-        event = _make_event(seats=1, max_veh=0, max_heli=1, heli=1, veh=2, inf=6)
+        event = _make_event(inf_squads=0, max_veh=0, max_heli=1, heli=1, veh=2, inf=6)
         ua = {}
         utils._player_register(event, ua, "p1", "Alpha", "heli")
         utils._player_register(event, ua, "p2", "Bravo", "heli")

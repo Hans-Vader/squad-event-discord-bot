@@ -206,13 +206,13 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Server-Konfiguration",
         "en": "Server Configuration",
     },
-    "event.server_max_label": {
-        "de": "Server Max Spieler",
-        "en": "Server Max Players",
+    "event.infantry_squads_label": {
+        "de": "Infanterie-Squads (Anzahl)",
+        "en": "Infantry squads (count)",
     },
-    "event.seats_label": {
-        "de": "Plätze gesamt",
-        "en": "Total seats",
+    "event.invalid_infantry_squads": {
+        "de": "Ungültige Anzahl Infanterie-Squads: bitte eine gerade Zahl (0 oder höher) angeben, damit beide Teams gleich viele Squads haben.",
+        "en": "Invalid infantry squad count: please enter an even number (0 or higher) so both teams get the same number of squads.",
     },
     "event.max_casters_label": {
         "de": "Max Caster (0 = deaktiviert)",
@@ -753,10 +753,6 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "📋 Seats",
     },
     "embed.server_overview_value": {
-        "de": "{cap} Plätze ({free} frei)\nUngenutzt: {unused}",
-        "en": "{cap} slots ({free} free)\nUnused: {unused}",
-    },
-    "embed.server_overview_value_no_unused": {
         "de": "{cap} Plätze ({free} frei)",
         "en": "{cap} slots ({free} free)",
     },
@@ -1452,9 +1448,13 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "4. Beschreibung",
         "en": "4. Description",
     },
-    "edit.property.server_max": {
-        "de": "5. Server max. Spieler",
-        "en": "5. Server max players",
+    "edit.property.infantry_squads": {
+        "de": "5. Infanterie-Squads",
+        "en": "5. Infantry squads",
+    },
+    "edit.infantry_squads_odd": {
+        "de": "Ungültiger Wert: Die Anzahl der Infanterie-Squads muss gerade sein, damit beide Teams gleich viele Squads haben.",
+        "en": "Invalid value: the infantry squad count must be even so both teams get the same number of squads.",
     },
     "edit.property.max_casters": {
         "de": "6. Max. Caster-Plätze",
@@ -2377,6 +2377,10 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Server-Kapazität",
         "en": "Server capacity",
     },
+    "settings.infantry_squads": {
+        "de": "Infanterie-Squads",
+        "en": "Infantry squads",
+    },
     "settings.infantry_squad_size": {
         "de": "Infanterie-Squadgröße",
         "en": "Infantry squad size",
@@ -2431,9 +2435,9 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Standard-Einstellung geändert: {user} hat '{property}' auf '{value}' gesetzt.",
         "en": "Default setting changed: {user} set '{property}' to '{value}'.",
     },
-    "config_defaults.prop.server_max_players": {
-        "de": "1. Server-Kapazität (Spieler)",
-        "en": "1. Server capacity (players)",
+    "config_defaults.prop.max_infantry_squads": {
+        "de": "1. Infanterie-Squads",
+        "en": "1. Infantry squads",
     },
     "config_defaults.prop.max_caster_slots": {
         "de": "2. Max. Caster-Plätze",

@@ -110,5 +110,51 @@ class CapacityTests(unittest.TestCase):
             "12 × 6 + 2 × 7 + 2 × 9")
 
 
+def _legacy(**o):
+    ev = {"mode": "rep", "server_max_players": 100, "max_caster_slots": 6, "max_vehicle_squads": 0,
+          "vehicle_squad_size": 2, "max_heli_squads": 0, "heli_squad_size": 1,
+          "infantry_squad_size": 6, "squads": {}}
+    ev.update(o)
+    return ev
+
+
+def _sq(*sizes):
+    return {f"s{i}": {"type": "infantry", "size": s} for i, s in enumerate(sizes)}
+
+
+class MigrationTests(unittest.TestCase):
+    def test_migrate_without_dont_waste(self):
+        ev = _legacy(squads=_sq(6, 8))  # 8 = admin-edited, stays a deviating squad
+        capacity.migrate_event_capacity(ev)
+        self.assertEqual((ev["max_infantry_squads"], ev["large_infantry_squads"]), (14, {}))
+        self.assertEqual(ev["server_max_players"], 14 * 6 + 6)
+
+    def test_migrate_dont_waste_rounds_large_up_to_even(self):
+        ev = _legacy(dont_waste_slots=True, dont_waste_allowed_sizes=[9], dont_waste_max_squads=2,
+                     squads=_sq(9, 6, 6, 6, 6, 6))
+        capacity.migrate_event_capacity(ev)
+        self.assertEqual(ev["large_infantry_squads"], {"9": 2})
+        self.assertEqual(ev["max_infantry_squads"], 12)  # old cap 14 - 2
+        self.assertEqual(ev["server_max_players"], 12 * 6 + 18 + 6)
+        for k in ("dont_waste_slots", "dont_waste_allowed_sizes", "dont_waste_max_squads"):
+            self.assertNotIn(k, ev)
+
+    def test_migrate_never_leaves_registered_squads_over_capacity(self):
+        ev = _legacy(server_max_players=26, max_caster_slots=2, dont_waste_slots=True, squads=_sq(6, 6, 6, 9))
+        capacity.migrate_event_capacity(ev)  # old cap 4; normal = max(4-2, 3) -> even 4
+        self.assertEqual((ev["max_infantry_squads"], ev["large_infantry_squads"]), (4, {"9": 2}))
+
+    def test_migrate_minimal_legacy_dict(self):
+        ev = {"waitlist": []}
+        capacity.migrate_event_capacity(ev)
+        self.assertEqual(ev["max_infantry_squads"], 14)
+        self.assertEqual(ev["large_infantry_squads"], {})
+
+    def test_migrate_is_noop_when_migrated(self):
+        ev = _legacy(max_infantry_squads=4, large_infantry_squads={})
+        capacity.migrate_event_capacity(ev)
+        self.assertEqual(ev["max_infantry_squads"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()

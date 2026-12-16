@@ -139,14 +139,14 @@ Bevor Events erstellt werden können, muss ein Admin `/setup` ausführen:
 - **Log-Kanal** — wohin der Bot alle Aktionen protokolliert
 - **Sprache** — Deutsch (de) oder Englisch (en)
 
-Mit `/config_defaults` können die Standardwerte für Event-Erstellung per DM-Dialog bearbeitet werden. Die Übersicht zeigt alle 10 bearbeitbaren Standardwerte mit aktuellen Werten; über das Dropdown kann eine Eigenschaft geändert werden. Änderungen wirken sich auf neu erstellte Events aus.
+Mit `/config_defaults` können die Standardwerte für Event-Erstellung per DM-Dialog bearbeitet werden. Die Übersicht zeigt alle 10 bearbeitbaren Standardwerte mit aktuellen Werten; über das Dropdown kann eine Eigenschaft geändert werden. Eintrag 1 ist die Anzahl der Infanterie-Squads (gerade). Änderungen wirken sich auf neu erstellte Events aus. Mit dem alten Wert „Server max. Spieler“ gespeicherte Standardwerte werden automatisch umgerechnet.
 
 ### Event erstellen
 
 Verwende `/create_event`, um ein Event zu erstellen. Der Bot antwortet mit einer Nachricht, die beide Modi nebeneinander erklärt; wähle einen per Button:
 
 - **🪖 Vertreter-Modus** — durchläuft den vollen Wizard unten.
-- **🎮 Spieler-Modus** — überspringt den Caster-Rollen-Schritt und den Max-Squads-pro-User-Schritt, setzt `max_caster_slots = 0` zwangsweise und beschriftet „Server Max Spieler" als „Plätze gesamt".
+- **🎮 Spieler-Modus** — überspringt den Caster-Rollen-Schritt und den Max-Squads-pro-User-Schritt, setzt `max_caster_slots = 0` zwangsweise und sodass die Spielerzahl der Server-Größe entspricht (das Infanterie-Squads-Feld gibt es in beiden Modi).
 
 Nach der Modus-Wahl führt dich ein mehrstufiger Wizard durch:
 
@@ -155,7 +155,7 @@ Nach der Modus-Wahl führt dich ein mehrstufiger Wizard durch:
 - Anmeldezeitpunkt (Datum/Uhrzeit oder „sofort"/„jetzt" für sofortige Öffnung)
 
 **Schritt 2 — Server-Konfiguration (Modal):**
-- Server Max Spieler (Vertreter-Modus) bzw. Plätze gesamt (Spieler-Modus), Max Caster (0 = Caster deaktiviert; im Spieler-Modus fest auf 0 gesetzt und ausgeblendet), Squad-Größen (Inf / Fahr / Heli, jeweils 1–9 — das Squad-Limit im Spiel), Max Fahrzeug-Squads, Max Heli-Squads
+- Infanterie-Squads (Anzahl, muss gerade sein; die Server-Größe wird daraus abgeleitet), Max Caster (0 = Caster deaktiviert; im Spieler-Modus fest auf 0 gesetzt und ausgeblendet), Squad-Größen (Inf / Fahr / Heli, jeweils 1–9 — das Squad-Limit im Spiel), Max Fahrzeug-Squads, Max Heli-Squads
 - Alle Werte vorausgefüllt aus den Server-Standardwerten (`/config_defaults`)
 
 **Schritt 3 — Anmelde-Rollen:**
@@ -191,21 +191,21 @@ Im Spieler-Modus wird nur das %-Limit für Vorab-Zugang angezeigt.
 - *Spieler-Modus:* Rollen-Auswahl — ob Spieler bei der Anmeldung eine Rolle im Squad (Squad Leader, Medic, Pilot, …) wählen können. **Ist sie deaktiviert, gibt es kein Rollen-Dropdown und im Embed werden keine Rollen angezeigt.** Standard: aktiviert. Kann später auch über den DM-Editor geändert werden.
 
 **Schritt 8 — Bestätigung:**
-- Zusammenfassungs-Embed mit allen Einstellungen inkl. ungenutzter Slots — Bestätigen oder Abbrechen
+- Zusammenfassungs-Embed mit allen Einstellungen inkl. der berechneten Server-Kapazität — Bestätigen oder Abbrechen
 
 Jeder Schritt kann übersprungen werden — ohne Auswahl werden die Server-Standardwerte verwendet. Rollen können auch nachträglich mit `/set_event_roles` konfiguriert werden.
 
 **Slot-Berechnung — Beispiel:**
 ```
-Server: 100 Slots
-- Caster: 2 Slots
-- Fahrzeug: 5 Squads × 2 = 10 Slots
-- Heli: 2 Squads × 1 = 2 Slots
-- Infanterie: (100 − 2 − 10 − 2) / 6 = 14 Squads (84 Slots)
-- Ungenutzt: 2 Slots
+Infanterie: 14 Squads × 6 = 84 Plätze
+Fahrzeug:    5 Squads × 2 = 10 Plätze
+Heli:        2 Squads × 1 =  2 Plätze
+Spielerzahl (Plätze)      = 96
+Caster                    =  2
+Server-Größe              = 98
 ```
 
-Die Infanterie-Squad-Anzahl wird immer auf eine **gerade** Zahl abgerundet, damit beide Teams gleich viele Squads erhalten — ergäbe die Berechnung eine ungerade Anzahl (z. B. 15), wird auf 14 abgerundet und die Plätze des weggefallenen Squads zählen als ungenutzt.
+Du gibst die Anzahl der Infanterie-Squads ein; sie muss **gerade** sein, damit beide Teams gleich viele Squads erhalten (eine ungerade Eingabe wird abgelehnt). Die Spielerzahl ist die Summe aus Squad-Anzahl × Squad-Größe über alle Squad-Typen, die Server-Größe ist diese Summe plus Caster. Events und Server-Standardwerte aus der Zeit vor dieser Änderung werden automatisch umgerechnet.
 
 ### Event per DM bearbeiten
 
@@ -218,7 +218,7 @@ Organisatoren können ein laufendes Event per DM bearbeiten: Klicke im Admin-Pan
 4. Beschreibung
 
 **Squad-Konfiguration:**
-5. Server max. Spieler
+5. Infanterie-Squads (Anzahl, muss gerade sein)
 6. Max. Caster-Slots
 7. Max. Fahrzeug-Squads
 8. Max. Heli-Squads

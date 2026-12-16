@@ -139,14 +139,14 @@ Before creating events, an admin must run `/setup` to configure:
 - **Log channel** — where the bot logs all actions
 - **Language** — German (de) or English (en)
 
-Use `/config_defaults` to edit server-wide default values for event creation via an interactive DM dialog. The overview shows current values for all 10 editable defaults; pick a property from the dropdown to change it. Changes take effect for newly created events.
+Use `/config_defaults` to edit server-wide default values for event creation via an interactive DM dialog. The overview shows current values for all 10 editable defaults; pick a property from the dropdown to change it. Item 1 is the number of infantry squads (even). Changes take effect for newly created events. Server defaults saved with the old "server max players" value are converted automatically.
 
 ### Creating an Event
 
 Use `/create_event` to start event creation. The bot replies with a message that explains both modes side by side; pick one with a button:
 
 - **🪖 Representative mode** — runs the full wizard below.
-- **🎮 Player mode** — skips the caster-roles step and the max-squads-per-user step, forces `max_caster_slots = 0`, and relabels "Server max players" to "Total seats".
+- **🎮 Player mode** — skips the caster-roles step and the max-squads-per-user step, forces `max_caster_slots = 0`, so the player count equals the server size (the infantry-squads field is shown in both modes).
 
 After you pick a mode, a multi-step wizard guides you through:
 
@@ -155,7 +155,7 @@ After you pick a mode, a multi-step wizard guides you through:
 - Registration start time (date/time or "now"/"sofort" for immediately)
 
 **Step 2 — Server Configuration (Modal):**
-- Server max players (rep mode) or Total seats (player mode), max caster slots (0 = casters disabled, and forced to 0 in player mode — the field is hidden), squad sizes (Infantry / Vehicle / Heli, each 1–9 — the in-game squad limit), max vehicle squads, max heli squads
+- Infantry squads (number of infantry squads, must be even; the server size is derived from it), max caster slots (0 = casters disabled, and forced to 0 in player mode — the field is hidden), squad sizes (Infantry / Vehicle / Heli, each 1–9 — the in-game squad limit), max vehicle squads, max heli squads
 - All pre-filled from server defaults (`/config_defaults`)
 
 **Step 3 — Registration Roles:**
@@ -191,21 +191,21 @@ Player mode shows only the early-access % cap.
 - *Player mode:* Role selection — whether players may pick an in-squad role (Squad Leader, Medic, Pilot, …) when registering. **When disabled, there is no role dropdown and roles are not shown in the embed.** Default: enabled. Can also be changed later via the DM editor.
 
 **Step 8 — Confirmation:**
-- Summary embed showing all configured settings including unused slots — confirm or cancel
+- Summary embed showing all configured settings including the computed server capacity — confirm or cancel
 
 Each step can be skipped — if skipped, server defaults are used. Roles can also be configured later with `/set_event_roles`.
 
 **Slot calculation example:**
 ```
-Server: 100 slots
-- Casters: 2 slots
-- Vehicle: 5 squads × 2 = 10 slots
-- Heli: 2 squads × 1 = 2 slots
-- Infantry: (100 − 2 − 10 − 2) / 6 = 14 squads (84 slots)
-- Unused: 2 slots
+Infantry: 14 squads × 6 = 84 seats
+Vehicle:   5 squads × 2 = 10 seats
+Heli:      2 squads × 1 =  2 seats
+Player count (seats)        = 96
+Casters                     =  2
+Server size                 = 98
 ```
 
-The infantry squad count is always rounded down to an **even** number so both teams get the same count — if the raw math yields an odd cap (e.g. 15), the cap becomes 14 and the dropped squad's seats count as unused.
+You enter the number of infantry squads; it must be **even** so both teams get the same count (an odd entry is rejected). The player count is the sum of squad count × squad size over all squad types, and the server size is that plus the casters. Events and server defaults created before this change are converted automatically.
 
 ### Editing an Event via DM
 
@@ -218,7 +218,7 @@ Organizers can edit a running event via DM: Click **Edit Event** in the admin pa
 4. Description
 
 **Squad Config:**
-5. Server max players
+5. Infantry squads (count, must be even)
 6. Max caster slots
 7. Max vehicle squads
 8. Max heli squads

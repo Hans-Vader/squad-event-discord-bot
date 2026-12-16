@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 import discord
 from discord import Embed
 
-from capacity import MAX_SQUAD_PLAYERS  # also re-exported for bot.py
+from capacity import MAX_SQUAD_PLAYERS, infantry_buckets, player_seats  # MAX_SQUAD_PLAYERS also re-exported for bot.py
 from i18n import t
 from config import ADMIN_IDS, EVENT_TIMEZONE
 
@@ -272,28 +272,12 @@ def _squad_size_for_type(event: dict, squad_type: str) -> int:
 
 
 def _max_squads_for_type(event: dict, squad_type: str) -> int:
-    """Cap on how many squads of a given type can exist.
-
-    Vehicle and heli are stored directly. Infantry is derived from the seat
-    budget after vehicle/heli allocations.
-    """
+    """Cap on how many squads of a given type can exist (infantry: normal + large buckets)."""
     if squad_type == "vehicle":
         return event.get("max_vehicle_squads", 0)
     if squad_type == "heli":
         return event.get("max_heli_squads", 0)
-    seats = event.get("max_player_slots", 0)
-    veh_slots = event.get("max_vehicle_squads", 0) * event.get("vehicle_squad_size", 0)
-    heli_slots = event.get("max_heli_squads", 0) * event.get("heli_squad_size", 0)
-    inf_size = max(1, event.get("infantry_squad_size", 6))
-    # The infantry cap is always even so both teams get the same squad count.
-    return _even_infantry_max(max(0, (seats - veh_slots - heli_slots) // inf_size))
-
-
-def _even_infantry_max(raw_max: int) -> int:
-    """Round an infantry squad cap down to an even count so both teams get the
-    same number of squads. Caps below 2 are left alone so tiny configs stay
-    usable."""
-    return raw_max if raw_max < 2 else raw_max - raw_max % 2
+    return sum(infantry_buckets(event).values())
 
 
 def infantry_size_options(event: dict) -> list:
@@ -1294,13 +1278,13 @@ def format_event_details(event: dict, lang: str = "de",
                             value=t("embed.reminder_value", lang, minutes=format_minutes(reminder_minutes, lang)), inline=True)
 
     # Slot overview
-    server_cap = event.get("server_max_players", 100)
     inf_size = event.get("infantry_squad_size", 6)
     veh_size = event.get("vehicle_squad_size", 2)
     heli_size = event.get("heli_squad_size", 1)
+    max_casters = event.get("max_caster_slots", 2)
+    server_cap = player_seats(event) + max_casters
     max_vehicles = event.get("max_vehicle_squads", 6)
     max_helis = event.get("max_heli_squads", 2)
-    max_casters = event.get("max_caster_slots", 2)
     max_squads_user = event.get("max_squads_per_user", 1)
 
     player_used = event.get("player_slots_used", 0)
@@ -1313,13 +1297,7 @@ def format_event_details(event: dict, lang: str = "de",
     heli_count = sum(1 for d in squads_all.values() if d.get("type") == "heli")
     infantry_count = sum(1 for d in squads_all.values() if d.get("type") == "infantry")
 
-    vehicle_player_slots = max_vehicles * veh_size
-    heli_player_slots = max_helis * heli_size
-    infantry_player_slots = max(0, server_cap - max_casters - vehicle_player_slots - heli_player_slots)
-    max_inf_squads = infantry_player_slots // inf_size if inf_size > 0 else 0
-    # Squad count is always even so both teams get the same number of squads.
-    max_inf_squads = _even_infantry_max(max_inf_squads)
-    unused = server_cap - max_casters - (max_inf_squads * inf_size) - vehicle_player_slots - heli_player_slots
+    max_inf_squads = _max_squads_for_type(event, "infantry")
 
     is_player_mode = event.get("mode") == "player"
     # Player-mode in-squad roles are opt-out per event: when disabled, roles are
@@ -1328,12 +1306,7 @@ def format_event_details(event: dict, lang: str = "de",
 
     # Slot overview — compact inline grid (row 1: server, caster, max/player)
     overview_name_key = "embed.seats_overview" if is_player_mode else "embed.server_overview"
-    if unused > 0:
-        overview_value = t("embed.server_overview_value", lang,
-                           cap=server_cap, free=available, unused=unused)
-    else:
-        overview_value = t("embed.server_overview_value_no_unused", lang,
-                           cap=server_cap, free=available)
+    overview_value = t("embed.server_overview_value", lang, cap=server_cap, free=available)
     embed.add_field(name=t(overview_name_key, lang), value=overview_value, inline=True)
     if not is_player_mode:
         embed.add_field(name=t("embed.max_per_user_label", lang, count=max_squads_user), value="\u200b", inline=True)

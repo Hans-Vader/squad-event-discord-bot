@@ -68,6 +68,36 @@ def legacy_infantry_squad_count(cfg: dict) -> int:
     return n - n % 2 if n >= 2 else n
 
 
+def _round_up_even(n: int) -> int:
+    return n + n % 2
+
+
+def migrate_event_capacity(event: dict) -> None:
+    """Convert a legacy server_max_players event to explicit infantry squad counts.
+
+    No-op once max_infantry_squads is present. Old "don't waste slots" squads
+    (registered above the normal size) become large squads; counts are rounded
+    up to even so no registered squad is ever over capacity.
+    """
+    # ponytail: one-time migration — safe to delete once every live event has been saved on this code
+    if "max_infantry_squads" in event:
+        return
+    old_cap = legacy_infantry_squad_count(event)
+    normal = event.get("infantry_squad_size", 6)
+    registered = [d.get("size", normal) for d in (event.get("squads") or {}).values()
+                  if d.get("type") == "infantry"]
+    large: dict[int, int] = {}
+    if event.get("dont_waste_slots"):
+        for size in {s for s in registered if s > normal}:
+            large[size] = _round_up_even(registered.count(size))
+    registered_normal = sum(1 for s in registered if s not in large)
+    event["max_infantry_squads"] = _round_up_even(max(old_cap - sum(large.values()), registered_normal))
+    event["large_infantry_squads"] = {str(k): large[k] for k in sorted(large)}
+    for key in ("dont_waste_slots", "dont_waste_allowed_sizes", "dont_waste_max_squads"):
+        event.pop(key, None)
+    recalc_seats(event)
+
+
 def parse_large_squads(text: str) -> dict[int, int] | None:
     """Parse "7:2, 9:2" into {7: 2, 9: 2}; empty words -> {}; malformed or duplicate size -> None."""
     text = text.strip()

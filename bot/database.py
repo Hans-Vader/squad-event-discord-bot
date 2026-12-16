@@ -16,6 +16,8 @@ import logging
 from datetime import datetime
 from typing import Optional
 
+from capacity import legacy_infantry_squad_count, migrate_event_capacity, recalc_seats
+
 logger = logging.getLogger("event_bot.db")
 
 DB_FILE = os.path.join("data", "event_data.db")
@@ -53,7 +55,7 @@ DEFAULT_GUILD_SETTINGS = {
     "organizer_role_id": 0,
     "log_channel_id": None,
     "language": "en",
-    "server_max_players": 100,
+    "max_infantry_squads": 14,
     "infantry_squad_size": 6,
     "vehicle_squad_size": 2,
     "heli_squad_size": 1,
@@ -165,6 +167,10 @@ def get_guild_settings(guild_id: int) -> Optional[dict]:
         return None
     settings = _loads(row[0])
     # Backfill any new keys that were added after initial setup
+    if "max_infantry_squads" not in settings:
+        # Legacy row: derive the count from the old server-size setting.
+        settings["max_infantry_squads"] = legacy_infantry_squad_count(settings)
+    settings.pop("server_max_players", None)
     merged = {**DEFAULT_GUILD_SETTINGS, **settings}
     return merged
 
@@ -374,20 +380,18 @@ def channel_has_active_event(guild_id: int, channel_id: int) -> bool:
 def build_default_event(settings: dict, name: str, date: str, time_str: str,
                         description: str = None, **overrides) -> dict:
     """Build a fresh event dict from guild settings + creation params."""
-    server_max = overrides.get("server_max_players", settings["server_max_players"])
     max_casters = overrides.get("max_caster_slots", settings["max_caster_slots"])
-    max_player_slots = server_max - max_casters
 
-    return {
+    event = {
         "name": name,
         "date": date,
         "time": time_str,
         "description": description,
-        "server_max_players": server_max,
+        "max_infantry_squads": overrides.get("max_infantry_squads", settings["max_infantry_squads"]),
+        "large_infantry_squads": overrides.get("large_infantry_squads", settings.get("large_infantry_squads", {})),
         "infantry_squad_size": overrides.get("infantry_squad_size", settings["infantry_squad_size"]),
         "vehicle_squad_size": overrides.get("vehicle_squad_size", settings["vehicle_squad_size"]),
         "heli_squad_size": overrides.get("heli_squad_size", settings["heli_squad_size"]),
-        "max_player_slots": max_player_slots,
         "max_caster_slots": max_casters,
         "max_vehicle_squads": overrides.get("max_vehicle_squads", settings["max_vehicle_squads"]),
         "max_heli_squads": overrides.get("max_heli_squads", settings["max_heli_squads"]),
@@ -437,6 +441,8 @@ def build_default_event(settings: dict, name: str, date: str, time_str: str,
         "community_rep_cap_percent": overrides.get("community_rep_cap_percent", None),
         "early_access_squads_per_role": overrides.get("early_access_squads_per_role", None),
     }
+    recalc_seats(event)
+    return event
 
 
 # ---------------------------------------------------------------------------
@@ -445,7 +451,7 @@ def build_default_event(settings: dict, name: str, date: str, time_str: str,
 
 _CARRY_OVER_KEYS = (
     "name", "description",
-    "server_max_players", "max_caster_slots",
+    "max_infantry_squads", "large_infantry_squads", "max_caster_slots",
     "max_vehicle_squads", "max_heli_squads",
     "infantry_squad_size", "vehicle_squad_size", "heli_squad_size",
     "max_squads_per_user",
@@ -478,6 +484,10 @@ def clone_event_for_recurrence(old_event: dict, new_start: datetime) -> dict:
     new_date = new_start.strftime("%d.%m.%Y")
     new_time = new_start.strftime("%H:%M")
 
+    if "max_infantry_squads" not in old_event:  # not yet migrated (never loaded through the bot)
+        old_event = dict(old_event)
+        migrate_event_capacity(old_event)
+
     cloned = {key: old_event.get(key) for key in _CARRY_OVER_KEYS}
 
     # Lists need defensive copies so mutations on the new event don't leak back.
@@ -487,12 +497,9 @@ def clone_event_for_recurrence(old_event: dict, new_start: datetime) -> dict:
         elif isinstance(value, dict):
             cloned[key] = dict(value)
 
-    max_player_slots = (cloned.get("server_max_players") or 0) - (cloned.get("max_caster_slots") or 0)
-
     cloned.update({
         "date": new_date,
         "time": new_time,
-        "max_player_slots": max_player_slots,
         "player_slots_used": 0,
         "caster_slots_used": 0,
         "squads": {},
@@ -511,6 +518,7 @@ def clone_event_for_recurrence(old_event: dict, new_start: datetime) -> dict:
         "ping_message_ids": [],
         "announcement_message_id": None,
     })
+    recalc_seats(cloned)
 
     # Registration start: preserve the delta from the original event start.
     orig_open = bool(old_event.get("registration_open"))

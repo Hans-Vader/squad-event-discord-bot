@@ -13,7 +13,7 @@ A Discord bot for managing squad-based events with interactive registration, wai
 - **Decline / "not attending" toggle (player mode)** — the **Decline** (❌) button doubles as a not-attending toggle: a player with no seat/waitlist/tentative spot who clicks it is marked **declined** and listed in a **🚫 Abgemeldet** field as the very last section of the embed (click again to withdraw — no confirmation, nothing is removed). Registering or going tentative clears the mark automatically.
 - **Guided squad registration** — Step-by-step flow with a dropdown for squad type (Infantry/Vehicle/Heli) in rep mode; type + optional multi-role picker (Squad Leader, Medic, Pilot, …) in player mode. The role picker is itself toggleable by the event creator — disable it and players pick no role and no roles show in the embed. Squad Leaders sort to the top of their squad and are routed into squads without an existing SL when capacity allows.
 - **Three squad types** — Infantry, Vehicle, and Heli squads with independent size and count limits
-- **Server slot calculation** — Automatic distribution of server capacity across all squad types and casters. The infantry squad cap is always even so both teams get the same count
+- **Server slot calculation** — Organizers enter the number of infantry squads; player seats = Σ squad count × squad size over all squad types, and the server size is that plus casters. The infantry squad count is always even so both teams get the same count. Existing events and guild defaults are converted automatically
 - **Multi-squad support** — Configurable number of squads per player (1–20)
 - **Caster + squad simultaneously** — Players can register as caster AND with squads
 - **Caster stream links** — Optional per-event: casters may add a link to their stream when registering (organizers adding a caster via the admin panel get the same field for them), shown as a clickable **🔴 Stream** link behind their name in the event embed. Pressing the caster button again reopens the field to change or clear the link. Toggled by the organizer during creation and later via DM edit property 23; off by default. Links are validated (http/https only, no whitespace or brackets) so they can't break the embed markup
@@ -105,7 +105,7 @@ Event creation uses a multi-step wizard:
 - Registration start time (date/time or "sofort"/"now" for immediately)
 
 **Step 2 — Modal (Server Configuration):**
-- Server max players, max caster slots (0 = casters disabled), squad sizes (Infantry / Vehicle / Heli, each 1–9), max vehicle squads, max heli squads
+- Infantry squads (count, even), max caster slots (0 = casters disabled), squad sizes (Infantry / Vehicle / Heli, each 1–9), max vehicle squads, max heli squads
 - All pre-filled from server defaults (`/config_defaults`)
 
 **Step 3 — Squad Roles:**
@@ -127,28 +127,28 @@ Event creation uses a multi-step wizard:
 - Max squads per user (1–20) — skipped entirely when a registration-role gate is configured, because the limit is then set in the Slot Limits step
 
 **Step 7 — Confirmation:**
-- Summary embed with all settings including unused slots — confirm or cancel
+- Summary embed with all settings including the computed server capacity — confirm or cancel
 
 Each step can be skipped. Server defaults from `/config_defaults` are used as starting values.
 
 Slot calculation example:
 ```
-Server: 100 slots
-- Casters: 2 slots
-- Vehicle: 5 squads × 2 = 10 slots
-- Heli: 2 squads × 1 = 2 slots
-- Infantry: (100 − 2 − 10 − 2) / 6 = 14 squads (84 slots)
-- Unused: 2 slots
+Infantry: 14 squads × 6 = 84 seats
+Vehicle:   5 squads × 2 = 10 seats
+Heli:      2 squads × 1 =  2 seats
+Player seats                = 96
+Casters                     =  2
+Server size                 = 98
 ```
 
-The infantry squad count is always rounded down to an even number so both teams get the same count; an odd cap's dropped squad counts as unused.
+The infantry squad count must be even so both teams get the same count; an odd entry is rejected. Existing events and server defaults created with the old "server max players" setting are converted automatically on first load.
 
 ## DM Event Editing
 
 Organizers can edit a running event via DM by clicking **Edit Event** in the admin panel. The bot sends a grouped property list:
 
 **General:** Name, Date, Time, Description
-**Squad Config:** Server max players, Max caster slots, Max vehicle/heli squads, Infantry/vehicle/heli squad size, Max squads per user
+**Squad Config:** Infantry squads (count), Max caster slots, Max vehicle/heli squads, Infantry/vehicle/heli squad size, Max squads per user
 **Extras:** Event reminder, Registration start time, Event image, Recurrence, Duration, Spawn delay
 
 Each edit shows old → new value with a confirmation step. The event display updates automatically after each change. Edits to date/time, recurrence, duration, or spawn delay are validated — if the next recurrence would fire during the current event (start → end + spawn delay), the edit is rejected with a specific reason.
@@ -292,7 +292,7 @@ On startup the log shows `Application emojis loaded: N`.
 | Setting | Default |
 |---|---|
 | Language | `de` |
-| Server max players | `100` |
+| Infantry squads | `14` |
 | Infantry squad size | `6` |
 | Vehicle squad size | `2` |
 | Heli squad size | `1` |
@@ -311,11 +311,13 @@ On startup the log shows `Application emojis loaded: N`.
     "date": "15.04.2026",
     "time": "20:00",
     "description": "Event description",
-    "server_max_players": 100,
+    "max_infantry_squads": 14,
+    "large_infantry_squads": {},
     "infantry_squad_size": 6,
     "vehicle_squad_size": 2,
     "heli_squad_size": 1,
-    "max_player_slots": 98,
+    "max_player_slots": 96,        # derived: seats of all squad types
+    "server_max_players": 98,      # derived: max_player_slots + max_caster_slots
     "max_caster_slots": 2,
     "max_vehicle_squads": 6,
     "max_heli_squads": 2,

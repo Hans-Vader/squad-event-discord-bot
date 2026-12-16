@@ -26,7 +26,7 @@ FUTURE_DATE = "31.12.2099"
 def _event(**over):
     ev = {
         "name": "Test", "date": FUTURE_DATE, "time": "20:00",
-        "server_max_players": 100, "max_caster_slots": 2,
+        "max_caster_slots": 2,
         "max_vehicle_squads": 2, "max_heli_squads": 1,
         "duration_minutes": 120, "spawn_offset_minutes": 5,
         "recurrence": {"type": "never"}, "squads": {},
@@ -135,13 +135,19 @@ class TestApplyPropertyChange(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(ev["max_vehicle_squads"], 0)
 
-    def test_recalc_slots_side_effect(self):
-        ev = _event()
-        ok, err = bot._apply_property_change(
-            ev, "server_max_players", "int", "recalc_slots", 120, "en")
+    def test_infantry_count_recalculates_seats(self):
+        ev = _event(max_infantry_squads=14, infantry_squad_size=6, vehicle_squad_size=2, heli_squad_size=1)
+        ok, _ = bot._apply_property_change(ev, "max_infantry_squads", "int_zero", "recalc_slots", 10, "en")
         self.assertTrue(ok)
-        self.assertEqual(ev["server_max_players"], 120)
-        self.assertEqual(ev["max_player_slots"], 120 - ev["max_caster_slots"])
+        self.assertEqual(ev["max_player_slots"], 10 * 6 + 2 * 2 + 1 * 1)
+        self.assertEqual(ev["server_max_players"], ev["max_player_slots"] + 2)
+
+    def test_odd_infantry_count_rejected(self):
+        ev = _event(max_infantry_squads=14, infantry_squad_size=6, vehicle_squad_size=2, heli_squad_size=1)
+        ok, err = bot._apply_property_change(ev, "max_infantry_squads", "int_zero", "recalc_slots", 9, "en")
+        self.assertFalse(ok)
+        self.assertTrue(err)
+        self.assertEqual(ev["max_infantry_squads"], 14)
 
     def test_recurrence_too_frequent_rejected(self):
         ev = _event()  # 120-min event, 5-min spawn offset

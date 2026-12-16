@@ -34,6 +34,7 @@ except ImportError:
     dotenv_stub.load_dotenv = lambda *a, **kw: None
     sys.modules["dotenv"] = dotenv_stub
 
+import capacity  # noqa: E402
 import utils  # noqa: E402
 from i18n import t  # noqa: E402
 
@@ -49,12 +50,12 @@ def _m(uid, name, roles=None):
 
 
 def _event(squads):
-    return {
+    event = {
         "name": "Test Event",
         "date": "01.01.2099",
         "time": "20:00",
         "mode": "player",
-        "max_player_slots": 24,
+        "max_infantry_squads": 2,
         "infantry_squad_size": 6,
         "vehicle_squad_size": 2,
         "heli_squad_size": 1,
@@ -70,6 +71,8 @@ def _event(squads):
         "tentative": [],
         "declined": [],
     }
+    capacity.recalc_seats(event)
+    return event
 
 
 def _ua(squads):

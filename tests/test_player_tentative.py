@@ -35,17 +35,18 @@ except ImportError:
     dotenv_stub.load_dotenv = lambda *a, **kw: None
     sys.modules["dotenv"] = dotenv_stub
 
+import capacity  # noqa: E402
 import utils  # noqa: E402
 from i18n import t  # noqa: E402
 
 
-def _make_event(seats=17, inf=6, veh=2, heli=1, max_veh=2, max_heli=1):
-    return {
+def _make_event(inf_squads=2, inf=6, veh=2, heli=1, max_veh=2, max_heli=1):
+    event = {
         "name": "Test Event",
         "date": "01.01.2099",
         "time": "20:00",
         "mode": "player",
-        "max_player_slots": seats,
+        "max_infantry_squads": inf_squads,
         "infantry_squad_size": inf,
         "vehicle_squad_size": veh,
         "heli_squad_size": heli,
@@ -59,6 +60,8 @@ def _make_event(seats=17, inf=6, veh=2, heli=1, max_veh=2, max_heli=1):
         "caster_waitlist": [],
         "tentative": [],
     }
+    capacity.recalc_seats(event)
+    return event
 
 
 class AddTentativeTest(unittest.TestCase):

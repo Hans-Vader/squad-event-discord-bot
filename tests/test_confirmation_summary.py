@@ -24,7 +24,7 @@ def _event(**over):
     ev = {
         "name": "Cup Night", "date": "31.12.2099", "time": "20:00",
         "mode": "rep", "registration_open": False, "registration_start_time": None,
-        "server_max_players": 100, "max_caster_slots": 2,
+        "max_infantry_squads": 14, "max_caster_slots": 2,
         "infantry_squad_size": 6, "vehicle_squad_size": 2, "heli_squad_size": 1,
         "max_vehicle_squads": 2, "max_heli_squads": 1, "max_squads_per_user": 1,
         "event_reminder_minutes": None,
@@ -73,6 +73,12 @@ class TestConfirmationSummary(unittest.TestCase):
         slot_field = _fields(embed).get(t("wizard.summary_slot_limits", "en"), "")
         self.assertIn(t("wizard.summary_early_pct_cap", "en"), slot_field)
         self.assertNotIn(t("wizard.summary_early_squad_cap", "en"), slot_field)
+
+    def test_server_capacity_is_computed(self):
+        joined = "\n".join(_fields(bot._build_confirmation_embed(_event(), 0)).values())
+        self.assertIn("14 × 6", joined)
+        self.assertIn("91", joined)  # 14×6 + 2×2 + 1×1 + 2 casters
+        self.assertNotIn("Unused", joined)
 
     def test_new_i18n_keys_present(self):
         for key in ("wizard.summary_recurrence", "wizard.summary_duration",

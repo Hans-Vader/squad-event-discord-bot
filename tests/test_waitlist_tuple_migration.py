@@ -98,10 +98,10 @@ class IdempotencyTest(unittest.TestCase):
 class RegistrationWritesNewShapeTest(unittest.TestCase):
     def test_player_register_writes_six_element_entry(self):
         event = {
-            "mode": "player", "max_player_slots": 1, "player_slots_used": 0,
+            "mode": "player", "max_infantry_squads": 1, "player_slots_used": 0,
             "infantry_squad_size": 1, "vehicle_squad_size": 2, "heli_squad_size": 1,
             "max_vehicle_squads": 0, "max_heli_squads": 0,
-            "server_max_players": 2, "max_caster_slots": 0,
+            "max_caster_slots": 0,
             "squads": {}, "infantry_waitlist": [], "vehicle_waitlist": [], "heli_waitlist": [],
             "tentative": [], "declined": [],
         }
