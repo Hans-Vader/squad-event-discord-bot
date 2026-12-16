@@ -94,6 +94,15 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(capacity.size_changes(cfg(), cfg(vehicle_squad_size=3)), {("vehicle", 2): 3})
         self.assertEqual(capacity.size_changes(cfg(), cfg(max_infantry_squads=10)), {})
 
+    def test_capacity_config_defaults_for_partial_event(self):
+        self.assertEqual(capacity.capacity_config({}), {
+            "max_infantry_squads": 0, "large_infantry_squads": {}, "infantry_squad_size": 6,
+            "vehicle_squad_size": 2, "heli_squad_size": 1, "max_vehicle_squads": 0,
+            "max_heli_squads": 0, "max_caster_slots": 0})
+        self.assertEqual(capacity.size_changes(
+            capacity.capacity_config({}), capacity.capacity_config({"infantry_squad_size": 7})),
+            {("infantry", 6): 7})
+
     def test_format_infantry_layout(self):
         self.assertEqual(capacity.format_infantry_layout(DEFAULTS), "14 × 6")
         self.assertEqual(capacity.format_infantry_layout(

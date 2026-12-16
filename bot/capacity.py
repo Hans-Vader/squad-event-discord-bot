@@ -11,8 +11,17 @@ MAX_SQUAD_PLAYERS = 9  # hard in-game limit — no squad can hold more players
 REFIT_KEYS = ("max_infantry_squads", "large_infantry_squads", "infantry_squad_size",
               "vehicle_squad_size", "heli_squad_size", "max_vehicle_squads", "max_heli_squads")
 
+# Shared defaults for partial events (used by seat math and config snapshots).
+_DEFAULTS = {"infantry_squad_size": 6, "vehicle_squad_size": 2, "heli_squad_size": 1,
+             "max_infantry_squads": 0, "max_vehicle_squads": 0, "max_heli_squads": 0,
+             "max_caster_slots": 0}
+
 _EMPTY_WORDS = {"", "leer", "empty", "none"}
 _PAIR_RE = re.compile(r"(\d+):(\d+)")
+
+
+def _get(cfg: dict, key: str) -> int:
+    return cfg.get(key, _DEFAULTS[key])
 
 
 def large_squads(cfg: dict) -> dict[int, int]:
@@ -27,24 +36,24 @@ def large_squads(cfg: dict) -> dict[int, int]:
 
 def infantry_buckets(cfg: dict) -> dict[int, int]:
     """{normal_size: count, **large} — normal first, then large ascending."""
-    return {cfg.get("infantry_squad_size", 6): cfg.get("max_infantry_squads", 0), **large_squads(cfg)}
+    return {_get(cfg, "infantry_squad_size"): _get(cfg, "max_infantry_squads"), **large_squads(cfg)}
 
 
 def infantry_bucket_of(cfg: dict, size: int) -> int:
     """Bucket a registered squad of `size` belongs to: its own size if configured large, else normal."""
-    return size if size in large_squads(cfg) else cfg.get("infantry_squad_size", 6)
+    return size if size in large_squads(cfg) else _get(cfg, "infantry_squad_size")
 
 
 def player_seats(cfg: dict) -> int:
     inf = sum(count * size for size, count in infantry_buckets(cfg).items())
-    veh = cfg.get("max_vehicle_squads", 0) * cfg.get("vehicle_squad_size", 2)
-    heli = cfg.get("max_heli_squads", 0) * cfg.get("heli_squad_size", 1)
+    veh = _get(cfg, "max_vehicle_squads") * _get(cfg, "vehicle_squad_size")
+    heli = _get(cfg, "max_heli_squads") * _get(cfg, "heli_squad_size")
     return inf + veh + heli
 
 
 def recalc_seats(event: dict) -> None:
     event["max_player_slots"] = player_seats(event)
-    event["server_max_players"] = event["max_player_slots"] + event.get("max_caster_slots", 0)
+    event["server_max_players"] = event["max_player_slots"] + _get(event, "max_caster_slots")
 
 
 def legacy_infantry_squad_count(cfg: dict) -> int:
@@ -88,9 +97,7 @@ def large_squads_error(large: dict[int, int], normal_size: int) -> str | None:
 
 def capacity_config(event: dict) -> dict:
     """Snapshot of every capacity-relevant setting (large squads normalised to int keys)."""
-    snap = {k: event.get(k) for k in (
-        "max_infantry_squads", "infantry_squad_size", "vehicle_squad_size", "heli_squad_size",
-        "max_vehicle_squads", "max_heli_squads", "max_caster_slots")}
+    snap = {k: _get(event, k) for k in _DEFAULTS}
     snap["large_infantry_squads"] = large_squads(event)
     return snap
 
