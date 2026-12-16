@@ -3197,6 +3197,11 @@ class AdminActionView(BaseView):
                 label=f"[Vorl-{abbr}] {entry.get('name', '?')}",
                 value=uid,
             ))
+        # Older data can list a user twice; Discord rejects duplicate option values.
+        uniq = {}
+        for o in opts:
+            uniq.setdefault(o.value, o)
+        opts = list(uniq.values())
         if not opts:
             await interaction.response.send_message(t("embed.no_entries", lang), ephemeral=True)
             return

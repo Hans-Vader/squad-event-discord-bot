@@ -114,6 +114,25 @@ class RegisterTest(unittest.TestCase):
         self.assertIsNone(name)
         self.assertEqual(len(event["infantry_waitlist"]), 1)
 
+    def test_already_waitlisted_rejected(self):
+        # A waitlisted player isn't in user_assignments; registering again must
+        # not add a second waitlist entry (duplicate select values crash Discord).
+        event = _make_event()
+        ua = {}
+        for i in range(12):
+            utils._player_register(event, ua, f"u{i}", f"Alice{i}", "infantry")
+        utils._player_register(event, ua, "u13", "Overflow", "infantry")
+        name, status = utils._player_register(event, ua, "u13", "Overflow", "infantry")
+        self.assertEqual(status, "already_registered")
+        self.assertEqual(len(event["infantry_waitlist"]), 1)
+
+    def test_remove_from_waitlist_drops_legacy_duplicates(self):
+        event = _make_event()
+        entry = ("Overflow", "infantry", 1, "u13", "Overflow", [])
+        event["infantry_waitlist"] = [entry, entry]
+        self.assertEqual(utils._player_remove_from_waitlist(event, "u13"), "infantry")
+        self.assertEqual(event["infantry_waitlist"], [])
+
     def test_vehicle_cap(self):
         # 2 vehicle squads × 2 seats = 4 seats. 5th → waitlist.
         event = _make_event()

@@ -602,7 +602,7 @@ def _player_register(event: dict, user_assignments: dict, user_id, display_name:
         return None, "invalid_type"
 
     uid = str(user_id)
-    if uid in user_assignments:
+    if uid in user_assignments or _player_waitlist_type(event, uid) is not None:
         return None, "already_registered"
 
     # Ending up with a seat or waitlist spot supersedes any "declined" mark.
@@ -782,17 +782,18 @@ def _player_remove_from_waitlist(event: dict, user_id) -> Optional[str]:
     Returns the squad_type that held them, or None if no entry found.
 
     Useful for admin-removing a waitlisted player (who isn't in user_assignments).
+    Drops every entry of the user, so duplicates from older data go too.
     """
     uid = str(user_id)
+    found = None
     for st in _SQUAD_TYPES:
         wl = event.get(_waitlist_key(st), [])
-        for i, entry in enumerate(wl):
-            if not isinstance(entry, (tuple, list)) or len(entry) <= 3:
-                continue
-            if str(entry[3]) == uid:
-                wl.pop(i)
-                return st
-    return None
+        keep = [e for e in wl
+                if not (isinstance(e, (tuple, list)) and len(e) > 3 and str(e[3]) == uid)]
+        if len(keep) != len(wl):
+            wl[:] = keep
+            found = found or st
+    return found
 
 
 def _player_unregister(event: dict, user_assignments: dict, user_id) -> tuple:
