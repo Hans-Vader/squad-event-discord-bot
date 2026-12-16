@@ -656,8 +656,9 @@ def _replan_player_capacities(event: dict, squads: dict, type_names: list) -> li
 
 def _compact_player_squads(event: dict, user_assignments: dict, squad_type: str,
                            replan: bool = False):
-    """Pull last-registered members from later squads into earlier partial
-    squads of the same type. Drop trailing empty squads.
+    """Drop trailing empty squads of the type. With `replan` (the real
+    consolidation: event start / admin button) first pull last-registered
+    members from later squads into earlier partial ones.
 
     Squads are processed in numeric order (Infantry 1, 2, 3, ...) rather than
     dict-insertion order, so consolidation deterministically keeps the
@@ -677,11 +678,11 @@ def _compact_player_squads(event: dict, user_assignments: dict, squad_type: str,
     if replan and squad_type == "infantry" and dont_waste_slots_active(event):
         displaced = _replan_player_capacities(event, squads, type_names)
 
-    # After an organizer hand-placed players ("Edit squads"), the automatic
-    # per-unregister compaction moves nobody — only the explicit consolidation
-    # (replan) still packs. Trailing empty squads are still dropped below.
-    pull = replan or not event.get("squads_edited")
-    for i, name in enumerate(type_names if pull else []):
+    # Only the real consolidation (replan) pulls members over. The
+    # per-unregister run moves nobody: it would also close gaps that existed
+    # before (organizer edits, SL routing) and shuffle bystanders. The next
+    # sign-up fills the first gap anyway. Trailing empty squads still go below.
+    for i, name in enumerate(type_names if replan else []):
         squad = squads[name]
         size = squad.get("size", 0)
         members = squad.setdefault("members", [])
@@ -795,7 +796,8 @@ def _player_remove_from_waitlist(event: dict, user_id) -> Optional[str]:
 
 
 def _player_unregister(event: dict, user_assignments: dict, user_id) -> tuple:
-    """Remove a player, compact their squad-type, and promote from waitlist.
+    """Remove a player (nobody else moves; trailing empty squads are dropped)
+    and promote from the waitlist.
 
     Returns (success, squad_name_or_None, promoted_list) where promoted_list is
     [(uid, display_name, squad_name), ...] for any players that moved off the
@@ -840,8 +842,8 @@ def _player_move(event: dict, user_assignments: dict, user_id, target: str,
     squad is deleted.
 
     A successful move sets `event["squads_edited"]`: from then on the bot no
-    longer rearranges members on its own (unregister compaction, SL rebalance,
-    event-start consolidation).
+    longer rearranges members on its own (SL rebalance, event-start
+    consolidation).
 
     Returns 'moved', 'swapped', or an error status ('not_registered',
     'no_target', 'same_squad', 'type_mismatch', 'target_full',
@@ -868,8 +870,8 @@ def _player_move(event: dict, user_assignments: dict, user_id, target: str,
         if len(dest_members) >= dest.get("size", 0):
             return "target_full"
         source["members"].remove(member)
-        # Front, not end: compaction fills gaps by popping the LAST member of
-        # the last squad, which would pull a just-moved player straight back.
+        # Front, not end: consolidation fills gaps by popping the LAST member
+        # of the last squad, which would pull a just-moved player straight back.
         dest_members.insert(0, member)
         user_assignments[uid] = [target]
         event["squads_edited"] = True

@@ -148,20 +148,17 @@ class UnregisterAndCompactTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(promoted, [])
 
-    def test_compact_shifts_last_member_up(self):
+    def test_unregister_moves_nobody(self):
         event = _make_event()
         ua = {}
         # Register 7 players → Squad 1 (6 full) + Squad 2 (1)
         for i in range(7):
             utils._player_register(event, ua, f"u{i}", f"Alice{i}", "infantry")
-        # Unregister u0 (first in Squad 1) — expect u6 (the one in Squad 2) to shift up
+        # Unregister u0 (first in Squad 1) — u6 stays put in Squad 2; only the
+        # real consolidation (event start / admin button) packs squads.
         utils._player_unregister(event, ua, "u0")
-        self.assertEqual(len(event["squads"]["Infantry 1"]["members"]), 6)
-        member_ids = [m["user_id"] for m in event["squads"]["Infantry 1"]["members"]]
-        self.assertIn("u6", member_ids)
-        # Squad 2 is now empty → dropped
-        self.assertNotIn("Infantry 2", event["squads"])
-        self.assertEqual(ua["u6"], ["Infantry 1"])
+        self.assertEqual(len(event["squads"]["Infantry 1"]["members"]), 5)
+        self.assertEqual(ua["u6"], ["Infantry 2"])
 
     def test_compact_with_multiple_trailing_partials(self):
         event = _make_event()
@@ -170,8 +167,8 @@ class UnregisterAndCompactTest(unittest.TestCase):
         for i in range(13):
             utils._player_register(event, ua, f"u{i}", f"Alice{i}", "infantry")
         utils._player_unregister(event, ua, "u0")
-        # After unregister: compact fills Squad 1 from Squad 2, then waitlist
-        # promotes u12 into Squad 2. End state: both full, waitlist empty.
+        # After unregister: the waitlist promotes u12 into the gap in Squad 1.
+        # End state: both full, waitlist empty.
         self.assertEqual(len(event["squads"]["Infantry 1"]["members"]), 6)
         self.assertEqual(len(event["squads"]["Infantry 2"]["members"]), 6)
         self.assertEqual(len(event["infantry_waitlist"]), 0)

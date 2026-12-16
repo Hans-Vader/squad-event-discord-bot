@@ -231,14 +231,30 @@ class AfterEditTests(unittest.TestCase):
         utils.consolidate_all_player_squads(event, ua)
         self.assertEqual(len(event["squads"]["Infantry 1"]["members"]), 6)
 
-    def test_without_edit_unregister_still_compacts(self):
+    def test_without_edit_register_then_unregister_moves_nobody(self):
+        # Reported: 4/6 + 5/6 without the squads_edited flag (e.g. edited
+        # before the flag existed) — a sign-up + sign-off pulled b4, b3 over.
+        squads = {
+            "Infantry 1": {"type": "infantry", "size": 6, "members": [_m(f"a{i}", "A") for i in range(4)]},
+            "Infantry 2": {"type": "infantry", "size": 6, "members": [_m(f"b{i}", "B") for i in range(5)]},
+        }
+        event, ua = _event(squads), _ua(squads)
+        before = self._layout(event)
+        utils._player_register(event, ua, "x", "X", "infantry")
+        utils._player_unregister(event, ua, "x")
+        self.assertEqual(self._layout(event), before)
+
+    def test_without_edit_unregister_leaves_gap_for_next_signup(self):
         squads = {
             "Infantry 1": {"type": "infantry", "size": 6, "members": [_m(f"p{i}", "P") for i in range(6)]},
             "Infantry 2": {"type": "infantry", "size": 6, "members": [_m("q1", "Q1"), _m("q2", "Q2")]},
         }
         event, ua = _event(squads), _ua(squads)
+        event["max_player_slots"] = 50
         utils._player_unregister(event, ua, "p0")
-        self.assertEqual(ua["q2"], ["Infantry 1"])  # unchanged default behavior
+        self.assertEqual(ua["q2"], ["Infantry 2"])  # nobody pulled over
+        self.assertEqual(utils._player_register(event, ua, "n", "N", "infantry"),
+                         ("Infantry 1", "registered"))  # the gap gets the next sign-up
 
 
 if __name__ == "__main__":
