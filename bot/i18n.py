@@ -526,10 +526,6 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "⚔️ Infanterie ({size} Spieler) · {count}x",
         "en": "⚔️ Infantry ({size} players) · {count}x",
     },
-    "squad.waitlisted_mirror": {
-        "de": "Der letzte Squad-Slot ist für das Gegenstück eines übergroßen Squads reserviert. Squad **{name}** ({type}, {size} Spieler) wurde auf die Warteliste gesetzt (Position {pos}). {info}",
-        "en": "The last squad slot is reserved for an oversized squad's mirror. Squad **{name}** ({type}, {size} players) has been waitlisted (position {pos}). {info}",
-    },
     "squad.size_unavailable": {
         "de": "Diese Squad-Größe ist nicht mehr verfügbar. Bitte öffne die Anmeldung erneut und wähle eine aktuelle Option.",
         "en": "This squad size is no longer available. Please reopen the registration dialog and pick a current option.",
@@ -1720,61 +1716,13 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "21. Rollenauswahl bei Anmeldung",
         "en": "21. Role selection at registration",
     },
-    "edit.property.dont_waste_slots": {
-        "de": "22. Slots nicht verschwenden (größere Squads)",
-        "en": "22. Don't waste slots (bigger squads)",
-    },
-    "edit.property.dont_waste_sizes": {
-        "de": "23. Erlaubte Übergrößen (leer = alle)",
-        "en": "23. Allowed oversized sizes (empty = all)",
-    },
-    "edit.sizes_all": {
-        "de": "Alle",
-        "en": "All",
-    },
-    "edit.invalid_size_list": {
-        "de": "Ungültige Eingabe. Verwende kommagetrennte Zahlen (z. B. 7, 8) — oder leer für alle Übergrößen.",
-        "en": "Invalid input. Use comma-separated numbers (e.g. 7, 8) — or empty for all oversized sizes.",
-    },
-    "edit.size_list_hint": {
-        "de": "Kommagetrennte Größen, z. B. „7, 8“. Leer = alle Übergrößen erlaubt.",
-        "en": "Comma-separated sizes, e.g. \"7, 8\". Empty = all oversized sizes allowed.",
-    },
-    "edit.dont_waste_sizes_invalid": {
-        "de": "Ungültige Größen: erlaubt sind nur Werte über der Basisgröße ({base}) bis maximal {max}.",
-        "en": "Invalid sizes: only values above the base size ({base}) up to {max} are allowed.",
-    },
     "edit.squad_size_max": {
         "de": "Ungültiger Wert: Squads können maximal {max} Spieler beherbergen.",
         "en": "Invalid value: squads can hold at most {max} players.",
     },
-    "edit.dont_waste_max_size": {
-        "de": "Diese Option kann nicht aktiviert werden: Squads können maximal {max} Spieler beherbergen — bei Squad-Größe {size} sind keine größeren Squads möglich.",
-        "en": "This option cannot be enabled: squads can hold at most {max} players — with squad size {size} no bigger squads are possible.",
-    },
-    "edit.dont_waste_no_unused": {
-        "de": "Diese Option kann nicht aktiviert werden: Bei der aktuellen Konfiguration gibt es keine ungenutzten Slots.",
-        "en": "This option cannot be enabled: with the current configuration there are no unused slots.",
-    },
-    "edit.property.dont_waste_max": {
-        "de": "24. Max. übergroße Squads (leer/0 = unbegrenzt)",
-        "en": "24. Max. oversized squads (empty/0 = unlimited)",
-    },
     "edit.property.caster_stream_links": {
-        "de": "25. Stream-Links für Caster",
-        "en": "25. Stream links for casters",
-    },
-    "edit.max_unlimited": {
-        "de": "Unbegrenzt",
-        "en": "Unlimited",
-    },
-    "edit.dont_waste_max_invalid": {
-        "de": "Ungültiger Wert: Übergroße Squads entstehen paarweise (eins pro Team) — die Obergrenze muss eine gerade Zahl ab 2 sein, oder 0 für unbegrenzt.",
-        "en": "Invalid value: oversized squads come in pairs (one per team) — the cap must be an even number of at least 2, or 0 for unlimited.",
-    },
-    "edit.dont_waste_single_unused": {
-        "de": "Diese Option kann nicht aktiviert werden: Es ist nur 1 Slot ungenutzt — übergroße Squads müssen immer in gleicher Anzahl (paarweise, eins pro Team) gebildet werden.",
-        "en": "This option cannot be enabled: only 1 slot is unused — oversized squads must always come in equal numbers (in pairs, one per team).",
+        "de": "23. Stream-Links für Caster",
+        "en": "23. Stream links for casters",
     },
     "edit.bool.enabled": {
         "de": "Aktiviert",
@@ -2378,67 +2326,6 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "Enabled",
     },
     "wizard.summary_player_roles_no": {
-        "de": "Deaktiviert",
-        "en": "Disabled",
-    },
-    "wizard.dont_waste_step_title": {
-        "de": "Slots nicht verschwenden",
-        "en": "Don't waste slots",
-    },
-    "wizard.dont_waste_step_desc": {
-        "de": ("Die Anzahl der Infanterie-Squads ist immer gerade (gleich viele pro Team), "
-               "dadurch bleiben **{unused}** Plätze ungenutzt. Wenn aktiviert, können diese "
-               "Plätze durch größere Squads genutzt werden — immer in gleicher Anzahl pro "
-               "Größe, damit beide Teams gespiegelt werden können. Angeboten werden die "
-               "Größen, die die freien Plätze mit möglichst wenigen übergroßen Squads "
-               "ausnutzen."),
-        "en": ("The infantry squad count is always even (same number per team), which "
-               "leaves **{unused}** seats unused. When enabled, those seats can be used by "
-               "bigger squads — always in equal numbers per size so both teams can be "
-               "mirrored. Offered are the sizes that use the free seats with as few "
-               "oversized squads as possible."),
-    },
-    "wizard.dont_waste_select_placeholder": {
-        "de": "Ungenutzte Plätze verwenden...",
-        "en": "Use leftover slots...",
-    },
-    "wizard.dont_waste_sizes_placeholder": {
-        "de": "Erlaubte Übergrößen wählen (Standard: alle)...",
-        "en": "Pick allowed oversized sizes (default: all)...",
-    },
-    "wizard.dont_waste_size_option": {
-        "de": "{size} Spieler",
-        "en": "{size} players",
-    },
-    "wizard.dont_waste_max_placeholder": {
-        "de": "Max. Anzahl übergroßer Squads (Standard: unbegrenzt)...",
-        "en": "Max. number of oversized squads (default: unlimited)...",
-    },
-    "wizard.dont_waste_max_unlimited": {
-        "de": "Unbegrenzt",
-        "en": "Unlimited",
-    },
-    "wizard.dont_waste_max_option": {
-        "de": "{n} übergroße Squads ({per_team} pro Team)",
-        "en": "{n} oversized squads ({per_team} per team)",
-    },
-    "wizard.dont_waste_enabled": {
-        "de": "Slots nicht verschwenden aktivieren",
-        "en": "Enable don't waste slots",
-    },
-    "wizard.dont_waste_disabled": {
-        "de": "Slots nicht verschwenden deaktivieren",
-        "en": "Disable don't waste slots",
-    },
-    "wizard.summary_dont_waste": {
-        "de": "Slots nicht verschwenden",
-        "en": "Don't waste slots",
-    },
-    "wizard.summary_dont_waste_yes": {
-        "de": "Aktiviert",
-        "en": "Enabled",
-    },
-    "wizard.summary_dont_waste_no": {
         "de": "Deaktiviert",
         "en": "Disabled",
     },

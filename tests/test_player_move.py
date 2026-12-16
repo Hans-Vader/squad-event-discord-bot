@@ -139,8 +139,7 @@ class PlayerMoveTests(unittest.TestCase):
         self.assertNotIn("Infantry 2", event["squads"])
 
     def test_emptied_middle_squad_kept(self):
-        # Deleting a middle squad would break the don't-waste capacity layout
-        # (_try_place_player sizes new squads by their index).
+        # Deleting a middle squad would leave a hole in the squad numbering.
         event, ua = _fixture()
         event["squads"]["Infantry 3"] = {"type": "infantry", "size": 6, "members": [_m("u9", "U9")]}
         ua["u9"] = ["Infantry 3"]

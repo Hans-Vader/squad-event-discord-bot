@@ -296,222 +296,14 @@ def _even_infantry_max(raw_max: int) -> int:
     return raw_max if raw_max < 2 else raw_max - raw_max % 2
 
 
-def infantry_unused_pool(event: dict) -> int:
-    """Seats the don't-waste mode can hand out as oversized squads: the seat
-    remainder plus — when the base squad count would be odd — one whole base
-    squad, because the infantry squad count must stay even (two equal teams)."""
-    inf_size = event.get("infantry_squad_size", 6)
-    if inf_size <= 0:
-        return 0
-    veh_slots = event.get("max_vehicle_squads", 0) * event.get("vehicle_squad_size", 0)
-    heli_slots = event.get("max_heli_squads", 0) * event.get("heli_squad_size", 0)
-    inf_slots = max(0, event.get("max_player_slots", 0) - veh_slots - heli_slots)
-    return inf_slots - _even_infantry_max(inf_slots // inf_size) * inf_size
-
-
-def dont_waste_slots_possible(event: dict) -> bool:
-    """True when the don't-waste-slots mode could do anything at all: a base
-    size below the in-game squad limit and a pool that fits at least one
-    oversized pair. Applies to both modes — reps pick oversized sizes
-    themselves, player mode pre-plans squad capacities."""
-    return (event.get("infantry_squad_size", 6) < MAX_SQUAD_PLAYERS
-            and infantry_unused_pool(event) >= 2)
-
-
-def dont_waste_slots_active(event: dict) -> bool:
-    """True when the mode is enabled and can actually do anything."""
-    return bool(event.get("dont_waste_slots")) and dont_waste_slots_possible(event)
-
-
-def _allowed_extras(event: dict, free_pool: int) -> list:
-    """Extra-seat values of the oversized sizes the organizer allows and whose
-    pair still fits `free_pool`."""
-    base = event.get("infantry_squad_size", 6)
-    allowed = event.get("dont_waste_allowed_sizes")
-    return [k - base
-            for k in range(base + 1, min(base + free_pool // 2, MAX_SQUAD_PLAYERS) + 1)
-            if not (allowed and k not in allowed)]
-
-
-def _max_pairs(event: dict, counts: dict | None = None):
-    """Remaining pair budget from the organizer's oversized-squad cap
-    (`dont_waste_max_squads`), or None when unlimited. With `counts`
-    (registered oversized squads per size, rep mode) an incomplete pair counts
-    as 2 — its mirror is reserved and completing it must never be blocked."""
-    cap = event.get("dont_waste_max_squads")
-    if not cap:
-        return None
-    used = sum(c + (c % 2) for c in (counts or {}).values())
-    return max(0, cap // 2 - used // 2)
-
-
-def _pair_plan(free_pool: int, extras: list, max_pairs: int | None = None) -> dict:
-    """Canonical plan for absorbing the remaining pool with oversized pairs:
-    least wasted seats first, then the fewest oversized squads, preferring
-    bigger squads on ties, using at most `max_pairs` pairs (None = unlimited).
-    Returns {extra_seats_per_squad: number_of_pairs}."""
-    coins = sorted({2 * e for e in extras if e > 0}, reverse=True)
-    if free_pool < 2 or not coins or max_pairs == 0:
-        return {}
-    reach = {0: {}}  # exactly-absorbed seats -> pair multiset {coin: n}
-    for total in range(2, free_pool + 1):
-        best = None
-        for coin in coins:
-            prev = reach.get(total - coin)
-            if prev is None:
-                continue
-            if best is None or sum(prev.values()) + 1 < sum(best.values()):
-                best = dict(prev)
-                best[coin] = best.get(coin, 0) + 1
-        # The DP minimizes pairs per total, so a total whose minimum exceeds
-        # the cap is unreachable within it (any larger total needs even more).
-        if best is not None and (max_pairs is None or sum(best.values()) <= max_pairs):
-            reach[total] = best
-    return {coin // 2: n for coin, n in reach[max(reach)].items()}
-
-
-def _pair_cover(target: int, extras: list, max_pairs: int | None = None) -> dict:
-    """Minimal set of oversized pairs whose extra seats cover AT LEAST
-    `target`: fewest pairs first, then least excess capacity, bigger squads
-    preferred, using at most `max_pairs` pairs. Returns {extra: n_pairs}
-    ({} when target <= 0, nothing fits, or the cap prevents covering)."""
-    coins = sorted({2 * e for e in extras if e > 0}, reverse=True)
-    if target <= 0 or not coins or max_pairs == 0:
-        return {}
-    reach = {0: {}}
-    for total in range(2, target + max(coins) + 1):
-        cand = None
-        for coin in coins:
-            prev = reach.get(total - coin)
-            if prev is None:
-                continue
-            if cand is None or sum(prev.values()) + 1 < sum(cand.values()):
-                cand = dict(prev)
-                cand[coin] = cand.get(coin, 0) + 1
-        if cand is not None and (max_pairs is None or sum(cand.values()) <= max_pairs):
-            reach[total] = cand
-    best = None
-    for total, combo in reach.items():
-        if total < target:
-            continue
-        key = (sum(combo.values()), total)
-        if best is None or key < best[0]:
-            best = (key, combo)
-    return {coin // 2: n for coin, n in best[1].items()} if best else {}
-
-
-def planned_infantry_capacities(event: dict) -> list:
-    """Deterministic capacity layout for player-mode infantry squads: base
-    squads first, the minimal-plan oversized pairs last (biggest at the end),
-    so regular squads fill up before any oversized capacity is used."""
-    base = event.get("infantry_squad_size", 6)
-    cap = _max_squads_for_type(event, "infantry")
-    if not dont_waste_slots_active(event):
-        return [base] * cap
-    pool = infantry_unused_pool(event)
-    plan = _pair_plan(pool, _allowed_extras(event, pool), _max_pairs(event))
-    oversized = sorted(base + extra
-                       for extra, pairs in plan.items()
-                       for _ in range(2 * pairs))
-    if len(oversized) > cap:
-        # Tiny caps (exempt from the even rule) can't hold a full pair.
-        return [base] * cap
-    return [base] * (cap - len(oversized)) + oversized
-
-
 def infantry_size_options(event: dict) -> list:
     """Infantry squad sizes currently offerable, as [(size, remaining), ...]
-    ascending with the base size always first.
-
-    With "don't waste slots" mode off (or in player mode) only the base size is
-    returned. When on, the unused pool may be absorbed by oversized squads that
-    must always come in equal numbers per size (mirrored across two manually
-    split teams): the first oversized registration locks its size until all
-    oversized squads are gone, an incomplete pair keeps its size offered and
-    reserves one squad slot for the mirror, and a pool remainder that cannot
-    form a pair stays unused.
-    """
+    ascending with the base size always first."""
     base = event.get("infantry_squad_size", 6)
     base_max = _max_squads_for_type(event, "infantry")
     inf_squads = [d for d in event.get("squads", {}).values()
                   if d.get("type") == "infantry"]
-    free_slots = max(0, base_max - len(inf_squads))
-
-    pool = infantry_unused_pool(event)
-    active = event.get("mode", "rep") != "player" and bool(event.get("dont_waste_slots"))
-    if not active:
-        return [(base, free_slots)]
-
-    counts: dict[int, int] = {}
-    for d in inf_squads:
-        size = d.get("size", base)
-        if size > base:
-            counts[size] = counts.get(size, 0) + 1
-
-    if not counts and pool < 2:
-        return [(base, free_slots)]
-
-    pending = sum(1 for c in counts.values() if c % 2)
-    consumed = sum((size - base) * c for size, c in counts.items())
-    reserved = sum(size - base for size, c in counts.items() if c % 2)
-    free_pool = max(0, pool - consumed - reserved)
-    options = [(base, max(0, free_slots - pending))]
-
-    # Offered are the pairs of the canonical plan (least waste, then fewest
-    # oversized squads — so as many regular squads as possible), plus mirrors
-    # of incomplete pairs. The organizer may additionally whitelist sizes.
-    plan = _pair_plan(free_pool, _allowed_extras(event, free_pool),
-                      _max_pairs(event, counts))
-    candidates = set(counts) | {base + e for e in plan}
-    for size in sorted(candidates):
-        c = counts.get(size, 0)
-        extra = size - base
-        others_pending = pending - (1 if c % 2 else 0)
-        avail = max(0, free_slots - others_pending)
-        if c % 2:
-            # Incomplete pair: the mirror stays registerable (even if a config
-            # edit shrank the pool or excluded the size — equal counts win);
-            # anything beyond it only per plan.
-            if avail < 1:
-                remaining = 0
-            else:
-                remaining = 1 + 2 * min(plan.get(extra, 0), (avail - 1) // 2)
-        else:
-            remaining = 2 * min(plan.get(extra, 0), avail // 2)
-        if remaining > 0:
-            options.append((size, remaining))
-    return options
-
-
-def infantry_wasted_seats(event: dict) -> int:
-    """Pool seats that can no longer be absorbed by oversized squads: the
-    leftover once no oversized size is offerable anymore (0 while any option —
-    including a pending mirror — is still open). In player mode the bot plans
-    capacities itself, so the waste is simply the plan's static residual."""
-    base = event.get("infantry_squad_size", 6)
-    pool = infantry_unused_pool(event)
-    if event.get("mode", "rep") == "player":
-        # Player mode plans the whole layout, so the plan absorption is the
-        # full picture — the residual (incl. any cap-stranded seats) is waste.
-        plan = _pair_plan(pool, _allowed_extras(event, pool), _max_pairs(event))
-        return max(0, pool - sum(2 * extra * n for extra, n in plan.items()))
-    counts: dict[int, int] = {}
-    for d in event.get("squads", {}).values():
-        size = d.get("size", base)
-        if d.get("type") == "infantry" and size > base:
-            counts[size] = counts.get(size, 0) + 1
-    consumed = sum((size - base) * c for size, c in counts.items())
-    if any(size != base for size, _ in infantry_size_options(event)):
-        # Optimistic while options are open: only seats no further pair can
-        # absorb (cap/whitelist-stranded, given what's already registered) are
-        # wasted. Reserved mirror seats of incomplete pairs will be filled, so
-        # they leave the free pool and don't count as waste.
-        reserved = sum(size - base for size, c in counts.items() if c % 2)
-        free_pool = max(0, pool - consumed - reserved)
-        plan = _pair_plan(free_pool, _allowed_extras(event, free_pool),
-                          _max_pairs(event, counts))
-        return max(0, free_pool - sum(2 * extra * n for extra, n in plan.items()))
-    return max(0, pool - consumed)
+    return [(base, max(0, base_max - len(inf_squads)))]
 
 
 def _next_auto_squad_name(event: dict, squad_type: str) -> str:
@@ -562,12 +354,6 @@ def _try_place_player(event: dict, user_assignments: dict, uid: str,
     existing_count = sum(1 for s in squads.values() if s.get("type") == squad_type)
     if existing_count < _max_squads_for_type(event, squad_type):
         size = _squad_size_for_type(event, squad_type)
-        if squad_type == "infantry":
-            # Don't-waste mode: the Nth squad's capacity comes from the
-            # pre-planned layout (base squads first, oversized pairs last).
-            layout = planned_infantry_capacities(event)
-            if existing_count < len(layout):
-                size = layout[existing_count]
         new_name = _next_auto_squad_name(event, squad_type)
         squads[new_name] = {
             "type": squad_type,
@@ -623,35 +409,6 @@ def _squad_number_key(name: str):
     return (0, int(tail)) if tail.isdigit() else (1, 0)
 
 
-def _replan_player_capacities(event: dict, squads: dict, type_names: list) -> list:
-    """Re-derive the infantry capacity layout from the ACTUAL player count:
-    as many base squads as possible plus the minimal oversized pairs for the
-    overflow. Returns members shed from squads whose capacity shrank — the
-    caller re-seats them after compaction (total capacity covers everyone)."""
-    base = event.get("infantry_squad_size", 6)
-    players = sum(len(squads[n].get("members", [])) for n in type_names)
-    n_exist = len(type_names)
-    overflow = max(0, players - n_exist * base)
-    cover = _pair_cover(overflow, _allowed_extras(event, infantry_unused_pool(event)),
-                        _max_pairs(event))
-    oversized = sorted(base + extra
-                       for extra, pairs in cover.items()
-                       for _ in range(2 * pairs))
-    if len(oversized) > n_exist:
-        return []
-    assigned = [base] * (n_exist - len(oversized)) + oversized
-    if sum(assigned) < players:
-        return []  # degenerate (whitelist/config drift): keep current capacities
-    displaced = []
-    for name, size in zip(type_names, assigned):
-        squad = squads[name]
-        squad["size"] = size
-        members = squad.setdefault("members", [])
-        while len(members) > size:
-            displaced.append(members.pop())
-    return displaced
-
-
 def _compact_player_squads(event: dict, user_assignments: dict, squad_type: str,
                            replan: bool = False):
     """Drop trailing empty squads of the type. With `replan` (the real
@@ -661,20 +418,11 @@ def _compact_player_squads(event: dict, user_assignments: dict, squad_type: str,
     Squads are processed in numeric order (Infantry 1, 2, 3, ...) rather than
     dict-insertion order, so consolidation deterministically keeps the
     lowest-numbered squads regardless of how the dict was built.
-
-    `replan` re-derives don't-waste capacities from the actual player count —
-    only the real consolidation (event start / admin button) does that; the
-    per-unregister compaction must NOT shrink capacities, or later
-    registrations could no longer grow back into the planned layout.
     """
     squads = event.get("squads", {})
     type_names = sorted(
         (n for n, s in squads.items() if s.get("type") == squad_type),
         key=_squad_number_key)
-
-    displaced = []
-    if replan and squad_type == "infantry" and dont_waste_slots_active(event):
-        displaced = _replan_player_capacities(event, squads, type_names)
 
     # Only the real consolidation (replan) pulls members over. The
     # per-unregister run moves nobody: it would also close gaps that existed
@@ -697,17 +445,6 @@ def _compact_player_squads(event: dict, user_assignments: dict, squad_type: str,
             uid = member.get("user_id")
             if uid:
                 user_assignments[uid] = [name]
-
-    # Members shed by a capacity replan get the remaining gaps.
-    for member in displaced:
-        for name in type_names:
-            squad = squads[name]
-            if len(squad.setdefault("members", [])) < squad.get("size", 0):
-                squad["members"].append(member)
-                uid = member.get("user_id")
-                if uid:
-                    user_assignments[uid] = [name]
-                break
 
     for name in reversed(type_names):
         squad = squads.get(name)
@@ -876,8 +613,8 @@ def _player_move(event: dict, user_assignments: dict, user_id, target: str,
         event["squads_edited"] = True
         same_type = [n for n, s in squads.items() if s.get("type") == source.get("type")]
         if not source["members"] and source_name == max(same_type, key=_squad_number_key):
-            # Only the trailing squad goes: a middle gap would break the
-            # don't-waste layout, which sizes new squads by their index.
+            # Only the trailing squad goes: deleting a middle one would leave
+            # a hole in the Infantry 1, 2, 3 ... numbering.
             del squads[source_name]
         return "moved"
 
@@ -1591,10 +1328,6 @@ def format_event_details(event: dict, lang: str = "de",
 
     # Slot overview — compact inline grid (row 1: server, caster, max/player)
     overview_name_key = "embed.seats_overview" if is_player_mode else "embed.server_overview"
-    if dont_waste_slots_active(event):
-        # Only the residual that no oversized squad can absorb anymore counts
-        # as unused while the mode is active.
-        unused = infantry_wasted_seats(event)
     if unused > 0:
         overview_value = t("embed.server_overview_value", lang,
                            cap=server_cap, free=available, unused=unused)
@@ -1625,8 +1358,8 @@ def format_event_details(event: dict, lang: str = "de",
         size_label = "Größe" if lang == "de" else "Size"
         size_info = f"{size_label}: {size}"
         if type_key == "infantry":
-            # Oversized sizes (don't-waste mode) stay permanently visible in
-            # the header, shown like the squad counts: (registered/possible).
+            # Oversized sizes stay permanently visible in the header, shown
+            # like the squad counts: (registered/possible).
             oversized_counts = {}
             base_count = 0
             for d in squad_group.values():
@@ -1637,22 +1370,13 @@ def format_event_details(event: dict, lang: str = "de",
                     base_count += 1
             totals = {}
             base_remaining = 0
-            if is_player_mode and dont_waste_slots_active(event):
-                # Player mode: capacities are pre-planned by the bot, so the
-                # header shows the planned layout instead of registrant choices.
-                layout = planned_infantry_capacities(event)
-                base_remaining = max(0, layout.count(size) - base_count)
-                for cap_size in layout:
-                    if cap_size > size:
-                        totals[cap_size] = totals.get(cap_size, 0) + 1
-            else:
-                for opt_size, remaining in infantry_size_options(event):
-                    if opt_size == size:
-                        base_remaining = remaining
-                    else:
-                        totals[opt_size] = oversized_counts.get(opt_size, 0) + remaining
+            for opt_size, remaining in infantry_size_options(event):
+                if opt_size == size:
+                    base_remaining = remaining
+                else:
+                    totals[opt_size] = oversized_counts.get(opt_size, 0) + remaining
             for opt_size, n in oversized_counts.items():
-                # Exhausted sizes (or leftovers after disabling the mode) stay visible.
+                # Exhausted sizes stay visible.
                 totals.setdefault(opt_size, n)
             if totals:
                 # With mixed sizes, the base size gets the same counter as the

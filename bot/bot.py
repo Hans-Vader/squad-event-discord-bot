@@ -49,8 +49,7 @@ from utils import (
     _player_current_assignment, _select_tentative,
     consolidate_all_player_squads, _player_move, _squad_number_key, _get_member_roles,
     build_event_ics, _ics_slug,
-    infantry_unused_pool, infantry_size_options,
-    dont_waste_slots_active, dont_waste_slots_possible, MAX_SQUAD_PLAYERS,
+    infantry_size_options, MAX_SQUAD_PLAYERS,
 )
 from i18n import t, SUPPORTED_LANGUAGES, get_language_name
 
@@ -134,14 +133,12 @@ _EDIT_PROPERTIES = [
     (19, "community_rep_cap_percent",    "edit.property.early_pct_cap",   "percent",     None),
     (20, "early_access_squads_per_role", "edit.property.early_squad_cap", "squad_count", None),
     (21, "player_roles_enabled",   "edit.property.player_roles_enabled","bool",         None),
-    (22, "dont_waste_slots",       "edit.property.dont_waste_slots",    "bool",         None),
-    (23, "dont_waste_allowed_sizes", "edit.property.dont_waste_sizes",  "size_list",    None),
-    (24, "dont_waste_max_squads",  "edit.property.dont_waste_max",      "int_nullable", None),
-    (25, "caster_stream_links_enabled", "edit.property.caster_stream_links", "bool",    None),
+    (23, "caster_stream_links_enabled", "edit.property.caster_stream_links", "bool",    None),
 ]
-# ponytail: 25 rows = Discord's hard select cap, and _visible_edit_properties hides
-#           exactly one per mode, so the dropdown sits at 24. One more property needs
-#           a second chained select — slicing [:25] would silently drop the tail.
+# ponytail: 22 rows (numbers 1-21 and 23; 22 is reserved), and _visible_edit_properties
+#           hides exactly one per mode, so the dropdown sits at 21. Discord's hard select
+#           cap is 25 options: past that a second chained select is needed — slicing
+#           [:25] would silently drop the tail.
 
 
 def _get_guild_lock(guild_id: int) -> asyncio.Lock:
@@ -457,8 +454,6 @@ def _ensure_event_keys(event: dict):
         "recurrence": {"type": "never"},
         "duration_minutes": 120, "spawn_offset_minutes": 5,
         "mode": "rep",
-        "dont_waste_slots": False,
-        "dont_waste_allowed_sizes": None,
         "player_roles_enabled": True,
         "caster_stream_links_enabled": False,
         "caster_stream_urls": {},
@@ -967,18 +962,6 @@ def _is_squad_type_full(event: dict, squad_type: str) -> bool:
     return _count_registered_squads_of_type(event, squad_type) >= _get_max_squads_for_type(event, squad_type)
 
 
-def _squad_slot_reserved(event: dict, squad_type: str, size: int) -> bool:
-    """True when a base-size infantry registration would take the squad slot
-    reserved for an incomplete oversized pair's mirror (don't-waste mode).
-    Sizes other than the current base (e.g. stale waitlist entries after a
-    squad-size edit) are never blocked by the reservation."""
-    if squad_type != "infantry" or not event.get("dont_waste_slots"):
-        return False
-    if size != _get_squad_sizes(event)["infantry"]:
-        return False
-    return dict(infantry_size_options(event)).get(size, 0) <= 0
-
-
 SQUAD_TYPES = ("infantry", "vehicle", "heli")
 TYPE_ABBREV = {"infantry": "Inf", "vehicle": "Veh", "heli": "Heli", "caster": "Cast"}
 
@@ -1007,8 +990,8 @@ def _parse_squad_type_value(value: str) -> tuple:
 def _squad_type_options(event: dict, lang: str) -> list:
     """Squad-type SelectOption list for a registration dropdown. Vehicle and
     Heli are omitted when their `max_*_squads` is 0; Infantry is always shown.
-    With "don't waste slots" mode active, one option per offerable infantry
-    size is shown (oversized values encoded as "infantry:<size>")."""
+    One option per offerable non-base infantry size is added (encoded as
+    "infantry:<size>")."""
     sizes = _get_squad_sizes(event) if event else {"infantry": 6, "vehicle": 2, "heli": 1}
     opts = [discord.SelectOption(
         label=t("squad.type_infantry", lang, size=sizes["infantry"]), value="infantry")]
@@ -1174,9 +1157,9 @@ async def register_squad(interaction, guild_id, channel_id, db_id, squad_name, s
                          requested_size=None):
     """Register a squad. Uses guild lock for thread safety.
 
-    `requested_size` carries an oversized infantry pick from the "don't waste
-    slots" select; it is re-validated under the lock because the offerable
-    sizes may have changed between the select and the modal submit."""
+    `requested_size` carries an oversized infantry pick from the type select;
+    it is re-validated under the lock because the offerable sizes may have
+    changed between the select and the modal submit."""
     lock = _get_guild_lock(guild_id)
     settings = get_guild_settings(guild_id) or DEFAULT_GUILD_SETTINGS
     lang = settings.get("language", "de")
@@ -1217,20 +1200,15 @@ async def register_squad(interaction, guild_id, channel_id, db_id, squad_name, s
         rep_name = interaction.user.display_name
 
         type_full = _is_squad_type_full(event, squad_type)
-        mirror_reserved = False
         if squad_type == "infantry" and requested_size is not None and requested_size != size:
             # Oversized pick: never waitlist or silently resize — the slot
-            # either still exists (infantry_size_options self-gates on the
-            # toggle, so a mid-dialog config change also lands here) or the
-            # user has to pick again.
+            # either still exists (a mid-dialog config change also lands
+            # here) or the user has to pick again.
             if (dict(infantry_size_options(event)).get(requested_size, 0) <= 0
                     or requested_size > available):
                 await send_feedback(interaction, t("squad.size_unavailable", lang), ephemeral=True)
                 return False
             size = requested_size
-        elif not type_full and _squad_slot_reserved(event, squad_type, size):
-            type_full = True
-            mirror_reserved = True
 
         ok_lim, lim_key, lim_usage = _check_registration_limits(
             event, user_assignments, interaction.guild, interaction.user, size, "rep")
@@ -1286,11 +1264,8 @@ async def register_squad(interaction, guild_id, channel_id, db_id, squad_name, s
             t("log.squad_registered", lang, user=interaction.user.name, squad=squad_name, type=type_label, size=size),
             guild=interaction.guild)
     elif result == "type_full_waitlisted":
-        # Not actually full when a mirror slot is held for an oversized pair's
-        # counterpart, so don't claim "all slots taken".
-        msg_key = "squad.waitlisted_mirror" if mirror_reserved else "squad.type_full"
         await send_feedback(interaction,
-            t(msg_key, lang, name=squad_name, type=type_label, size=size, pos=wl_pos, info=squad_info),
+            t("squad.type_full", lang, name=squad_name, type=type_label, size=size, pos=wl_pos, info=squad_info),
             ephemeral=True)
         await send_to_log_channel(
             t("log.squad_type_full_waitlisted", lang, user=interaction.user.name, squad=squad_name, type=type_label),
@@ -1646,8 +1621,7 @@ async def _process_squad_waitlist(event, user_assignments, db_id, guild_id, chan
                 break
             squad_name, squad_type, size, squad_id, *_rest = entry
             rep_name = _rest[0] if _rest else None
-            type_full = (_is_squad_type_full(event, squad_type)
-                         or _squad_slot_reserved(event, squad_type, size))
+            type_full = _is_squad_type_full(event, squad_type)
             if size <= remaining and not type_full:
                 squad_data = {"name": squad_name, "type": squad_type, "size": size}
                 if rep_name:
@@ -3822,8 +3796,6 @@ class _AdminSquadNameModal(ui.Modal):
                     await interaction.followup.send(t("squad.size_unavailable", lang), ephemeral=True)
                     return
                 size = self.requested_size
-            elif not type_full and _squad_slot_reserved(event, self.squad_type, size):
-                type_full = True
 
             wl_key = _waitlist_key(self.squad_type)
             if type_full:
@@ -4183,8 +4155,6 @@ def _format_property_value(event, key, vtype, lang):
     """Format a property value for display in the edit list."""
     not_set = t("edit.not_set", lang)
     val = event.get(key)
-    if key == "dont_waste_max_squads" and not val:
-        return t("edit.max_unlimited", lang)
     if key == "event_reminder_minutes" and val:
         return format_minutes(val, lang)
     if vtype == "bool":
@@ -4219,8 +4189,6 @@ def _format_property_value(event, key, vtype, lang):
         return _format_percent_value(val, lang)
     if vtype == "squad_count":
         return _format_count_value(val, lang)
-    if vtype == "size_list":
-        return ", ".join(str(v) for v in val) if val else t("edit.sizes_all", lang)
     return str(val) if val is not None else not_set
 
 
@@ -4308,14 +4276,6 @@ def _validate_edit_value(message, key, vtype, lang):
         if lower in no_:
             return False, None
         return None, "edit.invalid_bool"
-
-    if vtype == "size_list":
-        if text.lower() in clear_words or text.lower() in {"alle", "all"}:
-            return None, None
-        vals = _parse_int_list(text)
-        if not vals:
-            return None, "edit.invalid_size_list"
-        return sorted(set(vals)), None
 
     return text, None
 
@@ -4425,13 +4385,6 @@ def _validate_edit_text(text, vtype, lang):
         if parsed is None:
             return None, "edit.invalid_date"
         return parsed, None
-    if vtype == "size_list":
-        if text.lower() in clear_words or text.lower() in {"alle", "all"}:
-            return None, None
-        vals = _parse_int_list(text)
-        if not vals:
-            return None, "edit.invalid_size_list"
-        return sorted(set(vals)), None
     return text, None
 
 
@@ -4455,28 +4408,6 @@ def _apply_property_change(event, key, vtype, special, new_value, lang):
     if (key in ("infantry_squad_size", "vehicle_squad_size", "heli_squad_size")
             and new_value > MAX_SQUAD_PLAYERS):
         return False, t("edit.squad_size_max", lang, max=MAX_SQUAD_PLAYERS)
-
-    if key == "dont_waste_allowed_sizes" and new_value:
-        _base = event.get("infantry_squad_size", 6)
-        if any(k <= _base or k > MAX_SQUAD_PLAYERS for k in new_value):
-            return False, t("edit.dont_waste_sizes_invalid", lang,
-                            base=_base, max=MAX_SQUAD_PLAYERS)
-
-    if key == "dont_waste_max_squads" and new_value:
-        # Oversized squads always come in pairs, so the cap must be even.
-        if new_value < 2 or new_value % 2:
-            return False, t("edit.dont_waste_max_invalid", lang)
-
-    if key == "dont_waste_slots" and new_value:
-        if event.get("infantry_squad_size", 6) >= MAX_SQUAD_PLAYERS:
-            return False, t("edit.dont_waste_max_size", lang,
-                            max=MAX_SQUAD_PLAYERS,
-                            size=event.get("infantry_squad_size", 6))
-        unused = infantry_unused_pool(event)
-        if unused == 1:
-            return False, t("edit.dont_waste_single_unused", lang)
-        if unused < 2:
-            return False, t("edit.dont_waste_no_unused", lang)
 
     if key == "registration_start_time":
         if new_value == "__immediate__":
@@ -4870,8 +4801,6 @@ def _scalar_hint(vtype, lang):
         return t("edit.reg_start_hint", lang)
     if vtype == "string_nullable":
         return t("edit.description_hint", lang)
-    if vtype == "size_list":
-        return t("edit.size_list_hint", lang)
     return ""
 
 
@@ -4880,7 +4809,6 @@ def _scalar_placeholder(vtype):
         "date": "TT.MM.JJJJ",
         "time": "HH:MM",
         "reg_start": "TT.MM.JJJJ HH:MM / now / empty",
-        "size_list": "7, 8",
     }.get(vtype, "")
 
 
@@ -6015,7 +5943,7 @@ class WizardTimingView(BaseView):
         if _gate_configured(self.event):
             # The per-user squad limit was already set in the Slot Limits step,
             # which leaves this step with nothing to configure — skip it.
-            await _advance_to_dont_waste_or_confirmation(
+            await _advance_after_squad_setup(
                 interaction, self.guild_id, self.channel_id, self.event,
                 self.user_assignments, self.settings, self.interaction_user)
             return
@@ -6081,12 +6009,12 @@ class WizardSquadLimitView(BaseView):
 
     async def _continue(self, interaction):
         self._save_selections()
-        await _advance_to_dont_waste_or_confirmation(
+        await _advance_after_squad_setup(
             interaction, self.guild_id, self.channel_id, self.event,
             self.user_assignments, self.settings, self.interaction_user)
 
     async def _skip(self, interaction):
-        await _advance_to_dont_waste_or_confirmation(
+        await _advance_after_squad_setup(
             interaction, self.guild_id, self.channel_id, self.event,
             self.user_assignments, self.settings, self.interaction_user)
 
@@ -6139,7 +6067,7 @@ class WizardPlayerRolesView(BaseView):
 
     async def _to_confirmation(self, interaction):
         self._save_selections()
-        await _advance_to_dont_waste_or_confirmation(
+        await _advance_after_squad_setup(
             interaction, self.guild_id, self.channel_id, self.event,
             self.user_assignments, self.settings, self.interaction_user)
 
@@ -6150,136 +6078,13 @@ class WizardPlayerRolesView(BaseView):
         await self._to_confirmation(interaction)
 
 
-async def _advance_to_dont_waste_or_confirmation(interaction, guild_id, channel_id, event,
-                                                 user_assignments, settings, interaction_user):
-    """Show the don't-waste-slots step, or go straight to confirmation when the
-    unused pool can't fit an oversized pair anyway."""
-    if dont_waste_slots_possible(event):
-        unused = infantry_unused_pool(event)
-        lang = get_guild_language(guild_id)
-        content = (f"**{t('wizard.dont_waste_step_title', lang)}**\n"
-                   f"{t('wizard.dont_waste_step_desc', lang, unused=unused)}")
-        view = WizardDontWasteSlotsView(guild_id, channel_id, event, user_assignments,
-                                        settings, interaction_user)
-        await interaction.response.edit_message(content=content, embed=None, view=view)
-        return
+async def _advance_after_squad_setup(interaction, guild_id, channel_id, event,
+                                     user_assignments, settings, interaction_user):
+    """Continue the wizard once the squad setup is done: show the confirmation step."""
     embed = _build_confirmation_embed(event, guild_id)
     confirm_view = WizardConfirmationView(guild_id, channel_id, event, user_assignments,
                                           settings, interaction_user)
     await interaction.response.edit_message(content=None, embed=embed, view=confirm_view)
-
-
-class WizardDontWasteSlotsView(BaseView):
-    """Step: enable or disable the "don't waste slots" mode, which offers the
-    unused infantry seats as oversized squads in mirrored pairs."""
-
-    def __init__(self, guild_id, channel_id, event, user_assignments, settings, interaction_user):
-        super().__init__(timeout=300, title="Wizard Dont Waste Slots")
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.event = event
-        self.user_assignments = user_assignments
-        self.settings = settings
-        self.interaction_user = interaction_user
-        lang = get_guild_language(guild_id)
-
-        enabled_default = bool(event.get("dont_waste_slots", False))
-        self.mode_select = ui.Select(
-            placeholder=t("wizard.dont_waste_select_placeholder", lang),
-            options=[
-                discord.SelectOption(label=t("wizard.dont_waste_enabled", lang),
-                                     value="yes", default=enabled_default),
-                discord.SelectOption(label=t("wizard.dont_waste_disabled", lang),
-                                     value="no", default=not enabled_default),
-            ],
-            min_values=1, max_values=1, row=0)
-        self.mode_select.callback = self._mode_selected
-        self.add_item(self.mode_select)
-
-        # Which oversized sizes the organizer allows (default: all candidates).
-        base = event.get("infantry_squad_size", 6)
-        pool = infantry_unused_pool(event)
-        self._candidates = list(range(base + 1, min(base + pool // 2, MAX_SQUAD_PLAYERS) + 1))
-        self.sizes_select = None
-        if len(self._candidates) > 1:
-            current = event.get("dont_waste_allowed_sizes") or self._candidates
-            self.sizes_select = ui.Select(
-                placeholder=t("wizard.dont_waste_sizes_placeholder", lang),
-                options=[discord.SelectOption(
-                    label=t("wizard.dont_waste_size_option", lang, size=k),
-                    value=str(k), default=k in current) for k in self._candidates],
-                min_values=1, max_values=len(self._candidates), row=1)
-            self.sizes_select.callback = self._sizes_selected
-            self.add_item(self.sizes_select)
-
-        # Cap on the total number of oversized squads (always even — they come
-        # in pairs). Only offered when more than one pair fits at all.
-        max_total = min(2 * (pool // 2), _get_max_infantry_squads(event))
-        self.max_select = None
-        if max_total >= 4:
-            current_max = event.get("dont_waste_max_squads") or 0
-            self.max_select = ui.Select(
-                placeholder=t("wizard.dont_waste_max_placeholder", lang),
-                options=[discord.SelectOption(
-                    label=t("wizard.dont_waste_max_unlimited", lang),
-                    value="0", default=current_max == 0)] + [
-                    discord.SelectOption(
-                        label=t("wizard.dont_waste_max_option", lang,
-                                n=n, per_team=n // 2),
-                        value=str(n), default=n == current_max)
-                    for n in range(2, max_total + 1, 2)],
-                min_values=1, max_values=1, row=2)
-            self.max_select.callback = self._max_selected
-            self.add_item(self.max_select)
-
-        skip_btn = ui.Button(label=t("general.skip", lang), style=discord.ButtonStyle.secondary, row=3)
-        skip_btn.callback = self._skip
-        self.add_item(skip_btn)
-
-        continue_btn = ui.Button(label=t("wizard.continue", lang), style=discord.ButtonStyle.success, row=3)
-        continue_btn.callback = self._continue
-        self.add_item(continue_btn)
-
-        self._selected_enabled = None
-        self._selected_sizes = None
-        self._selected_max = None
-
-    async def _mode_selected(self, interaction):
-        self._selected_enabled = self.mode_select.values[0] == "yes"
-        await interaction.response.defer()
-
-    async def _sizes_selected(self, interaction):
-        self._selected_sizes = sorted(int(v) for v in self.sizes_select.values)
-        await interaction.response.defer()
-
-    async def _max_selected(self, interaction):
-        self._selected_max = int(self.max_select.values[0])
-        await interaction.response.defer()
-
-    def _save_selections(self):
-        if self._selected_enabled is not None:
-            self.event["dont_waste_slots"] = self._selected_enabled
-        if self._selected_sizes is not None:
-            # All candidates picked == no restriction.
-            self.event["dont_waste_allowed_sizes"] = (
-                None if set(self._selected_sizes) == set(self._candidates)
-                else self._selected_sizes)
-        if self._selected_max is not None:
-            self.event["dont_waste_max_squads"] = self._selected_max or None
-
-    async def _to_confirmation(self, interaction):
-        self._save_selections()
-        embed = _build_confirmation_embed(self.event, self.guild_id)
-        confirm_view = WizardConfirmationView(
-            self.guild_id, self.channel_id, self.event, self.user_assignments,
-            self.settings, self.interaction_user)
-        await interaction.response.edit_message(content=None, embed=embed, view=confirm_view)
-
-    async def _continue(self, interaction):
-        await self._to_confirmation(interaction)
-
-    async def _skip(self, interaction):
-        await self._to_confirmation(interaction)
 
 
 # ############################# #
@@ -6343,18 +6148,6 @@ def _build_confirmation_embed(event: dict, guild_id: int) -> discord.Embed:
                       else t("wizard.summary_caster_stream_no", lang))
         embed.add_field(name=t("wizard.summary_caster_stream", lang), value=stream_val, inline=True)
 
-    if dont_waste_slots_possible(event):
-        dw_val = (t("wizard.summary_dont_waste_yes", lang)
-                  if event.get("dont_waste_slots", False)
-                  else t("wizard.summary_dont_waste_no", lang))
-        allowed_sizes = event.get("dont_waste_allowed_sizes")
-        if event.get("dont_waste_slots", False) and allowed_sizes:
-            dw_val += " (" + ", ".join(str(s) for s in allowed_sizes) + ")"
-        max_squads = event.get("dont_waste_max_squads")
-        if event.get("dont_waste_slots", False) and max_squads:
-            dw_val += f" · max. {max_squads}"
-        embed.add_field(name=t("wizard.summary_dont_waste", lang), value=dw_val, inline=True)
-
     if event.get("registration_start_time") is not None:
         cd_seconds = event.get("countdown_seconds")
         if cd_seconds is not None and cd_seconds > 0:
@@ -6402,7 +6195,7 @@ def _build_confirmation_embed(event: dict, guild_id: int) -> discord.Embed:
         f"**{t('settings.max_caster_slots', lang)}:** {_max_casters}\n"
         f"**{t('settings.max_squads_per_user', lang)}:** {event.get('max_squads_per_user', '?')}"
     )
-    if _unused > 0 and not dont_waste_slots_active(event):
+    if _unused > 0:
         server_info += f"\n**{_unused_label}:** {_unused}"
     embed.add_field(name=t("wizard.summary_server", lang), value=server_info, inline=False)
 
