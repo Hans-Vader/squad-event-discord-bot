@@ -455,6 +455,52 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "Consolidation is only available in player mode.",
     },
 
+    # ── Edit squads (player mode) ─────────────────────────────────────────
+    "edit_squads.pick_player": {
+        "de": "Spieler wählen ({a}–{b})",
+        "en": "Pick player ({a}–{b})",
+    },
+    "edit_squads.pick_target": {
+        "de": "Ziel-Squad wählen",
+        "en": "Pick target squad",
+    },
+    "edit_squads.pick_swap": {
+        "de": "Ziel ist voll — tauschen mit …",
+        "en": "Target is full — swap with …",
+    },
+    "edit_squads.move_button": {
+        "de": "Verschieben",
+        "en": "Move",
+    },
+    "edit_squads.back_button": {
+        "de": "Zurück",
+        "en": "Back",
+    },
+    "edit_squads.done_button": {
+        "de": "Fertig",
+        "en": "Done",
+    },
+    "edit_squads.selected": {
+        "de": "Ausgewählt: **{name}** ({squad})",
+        "en": "Selected: **{name}** ({squad})",
+    },
+    "edit_squads.no_other_squad": {
+        "de": "Es gibt keinen anderen Squad dieses Typs.",
+        "en": "There is no other squad of this type.",
+    },
+    "edit_squads.moved": {
+        "de": "✅ {name} → {squad}",
+        "en": "✅ {name} → {squad}",
+    },
+    "edit_squads.swapped": {
+        "de": "✅ {name} ⇄ {other}",
+        "en": "✅ {name} ⇄ {other}",
+    },
+    "edit_squads.failed": {
+        "de": "⚠️ Verschieben nicht möglich — die Squads haben sich inzwischen geändert.",
+        "en": "⚠️ Move not possible — the squads changed in the meantime.",
+    },
+
     # ── Squad registration ────────────────────────────────────────────────
     "squad.register_title": {
         "de": "Squad anmelden",
@@ -1198,6 +1244,10 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Squads zusammenlegen",
         "en": "Consolidate squads",
     },
+    "admin.edit_squads": {
+        "de": "Squads bearbeiten",
+        "en": "Edit squads",
+    },
     "admin.no_squads": {
         "de": "Keine Squads vorhanden.",
         "en": "No squads available.",
@@ -1287,6 +1337,14 @@ _STRINGS: dict[str, dict[str, str]] = {
     "log.squads_consolidated": {
         "de": "Squads für '{name}' zusammengelegt ({count} entfernt)",
         "en": "Squads consolidated for '{name}' ({count} removed)",
+    },
+    "log.player_squad_moved": {
+        "de": "Spieler verschoben: {user} {from_squad} → {squad} (durch {admin})",
+        "en": "Player moved: {user} {from_squad} → {squad} (by {admin})",
+    },
+    "log.player_squad_swapped": {
+        "de": "Spieler getauscht: {user} ({from_squad}) ⇄ {other} ({squad}) (durch {admin})",
+        "en": "Players swapped: {user} ({from_squad}) ⇄ {other} ({squad}) (by {admin})",
     },
     "log.channel_set": {
         "de": "Event-Channel gesetzt: {user} hat Channel '#{channel}' festgelegt",

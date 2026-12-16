@@ -311,6 +311,7 @@ In player mode the admin panel has 9 buttons in 3 rows — the Squad and Caster 
 | Registration | **Open Registration** | Open registration manually — gated behind a confirmation prompt (opening may send a ping to the configured roles) |
 | Registration | **Close Registration** | Close registration manually — gated behind a confirmation prompt |
 | Registration | **Consolidate Squads** | Merge partially-filled squads and drop empty ones — gated behind a confirmation prompt. Also happens automatically when the event starts. Player mode only. |
+| Registration | **Edit Squads** | Move a firmly-registered player into another squad of the same type — or, if that squad is full, swap them with one of its members. Several moves in a row; the bot does not re-sort squads or move Squad Leaders afterwards (a squad left without one gets the ⚠️). A squad emptied this way is removed. Player mode only. |
 | Event | **Edit Event** | Opens DM-based editing session |
 | Event | **Delete Event** | Delete the event with confirmation |
 

@@ -67,7 +67,7 @@ The admin panel opens via the **Admin** button and provides actions grouped per 
 | Squad | Add Squad (with type and representative user selection) · Remove Squad |
 | Caster | Add Caster (user selector) · Remove Caster |
 | Player (player mode) | Add Player · Remove Player · **Ask tentatives** (📨) — first pick which tentatives to ask (multi-select) or "Ask all", then ask them whether they'll join via a public/private thread ping or DM |
-| Registration | Open Registration · Close Registration (· Consolidate Squads in player mode) · **Ask registered** (📨) — remind firmly-registered players to confirm/withdraw, same picker + thread/DM delivery as *Ask tentatives* (both modes) |
+| Registration | Open Registration · Close Registration (· Consolidate Squads · Edit Squads in player mode) · **Ask registered** (📨) — remind firmly-registered players to confirm/withdraw, same picker + thread/DM delivery as *Ask tentatives* (both modes) |
 | Event | Edit Event (via DM) · Delete Event |
 
 ### Organizer Commands

@@ -311,6 +311,7 @@ Im Spieler-Modus hat das Admin-Panel 9 Buttons in 3 Reihen — die Squad- und Ca
 | Anmeldung | **Anmeldung öffnen** | Anmeldung manuell öffnen — hinter einer Bestätigungsabfrage abgesichert (beim Öffnen kann ein Ping an die konfigurierten Rollen gesendet werden) |
 | Anmeldung | **Anmeldung schließen** | Anmeldung manuell schließen — hinter einer Bestätigungsabfrage abgesichert |
 | Anmeldung | **Squads zusammenlegen** | Teilweise gefüllte Squads zusammenlegen und leere Squads entfernen — hinter einer Bestätigungsabfrage abgesichert. Passiert automatisch auch beim Event-Start. Nur im Spieler-Modus verfügbar. |
+| Anmeldung | **Squads bearbeiten** | Einen fest angemeldeten Spieler in einen anderen Squad desselben Typs verschieben — oder, wenn der Squad voll ist, mit einem seiner Mitglieder tauschen. Mehrere Verschiebungen nacheinander möglich; der Bot sortiert danach nicht neu und verteilt keine Squad Leader um (ein Squad ohne SL bekommt das ⚠️). Ein dadurch leerer Squad wird entfernt. Nur im Spieler-Modus verfügbar. |
 | Event | **Event bearbeiten** | Öffnet DM-basierte Bearbeitungssitzung |
 | Event | **Event löschen** | Event mit Bestätigung löschen |
 

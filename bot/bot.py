@@ -47,7 +47,7 @@ from utils import (
     _add_tentative, _remove_tentative, _player_tentative_entry, _player_tentative_type,
     _add_declined, _remove_declined, _player_declined_entry,
     _player_current_assignment, _select_tentative,
-    consolidate_all_player_squads,
+    consolidate_all_player_squads, _player_move, _squad_number_key, _get_member_roles,
     build_event_ics, _ics_slug,
     infantry_unused_pool, infantry_size_options,
     dont_waste_slots_active, dont_waste_slots_possible, MAX_SQUAD_PLAYERS,
@@ -2993,6 +2993,7 @@ class AdminActionView(BaseView):
                 ("admin.open_registration", discord.ButtonStyle.success, "_open", 1),
                 ("admin.close_registration", discord.ButtonStyle.danger, "_close", 1),
                 ("admin.consolidate_squads", discord.ButtonStyle.primary, "_consolidate", 1),
+                ("admin.edit_squads", discord.ButtonStyle.primary, "_edit_squads", 1),
                 ("admin.edit_event", discord.ButtonStyle.primary, "_edit", 2),
                 ("admin.delete_event", discord.ButtonStyle.danger, "_delete", 2),
             ]
@@ -3095,6 +3096,21 @@ class AdminActionView(BaseView):
             color=discord.Color.blurple())
         view = ConsolidateConfirmationView(gid, cid, self.db_id)
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+
+    async def _edit_squads(self, interaction):
+        lang = get_guild_language(self.guild_id)
+        event, _, _ = _get_event_by_dbid(self.guild_id, self.db_id)
+        if not event:
+            await interaction.response.send_message(t("general.no_active_event", lang), ephemeral=True)
+            return
+        if not is_player_mode(event):
+            await interaction.response.send_message(t("player.not_player_mode", lang), ephemeral=True)
+            return
+        if not any(s.get("members") for s in event.get("squads", {}).values()):
+            await interaction.response.send_message(t("admin.no_squads", lang), ephemeral=True)
+            return
+        view = _AdminEditSquadsView(self.guild_id, self.channel_id, self.db_id)
+        await interaction.response.send_message(view.content, view=view, ephemeral=True)
 
     async def _open_notify_picker(self, interaction, kind):
         """Shared opener of the notify flows: validate, then show the recipient
@@ -3502,6 +3518,191 @@ class _AdminPlayerRemoveView(BaseView):
             interaction.guild, self.guild_id, self.channel_id, lang, all_promoted, event)
         await update_event_displays(self.guild_id, self.db_id)
         self.stop()
+
+
+class _AdminEditSquadsView(BaseView):
+    """Admin "Edit squads" (player mode): move one squad member at a time into
+    another squad of the same type, or swap with a member of a full target.
+    Page 1 picks the player, page 2 the target (+ swap partner). Re-renders
+    from fresh state after every pick and move, so several moves can follow.
+
+    Callbacks deliberately skip `check_response`: it allows one response per
+    view, but this view answers many."""
+    def __init__(self, guild_id, channel_id, db_id):
+        super().__init__(timeout=900, title="Admin Edit Squads")
+        self.guild_id = guild_id
+        self.channel_id = channel_id
+        self.db_id = db_id
+        self.lang = get_guild_language(guild_id)
+        self.selected_uid = None
+        self.target = None
+        self.swap_uid = None
+        self.last_result = ""
+        self.content = self._render()
+
+    @staticmethod
+    def _find(squads, uid):
+        """(squad_name, member) of `uid` in the (name, squad) pairs, or (None, None)."""
+        for name, squad in squads:
+            for m in squad.get("members", []):
+                if m.get("user_id") == uid:
+                    return name, m
+        return None, None
+
+    def _member_label(self, member, suffix=""):
+        roles = [role_label(r, self.lang) for r in _get_member_roles(member)]
+        role_part = f" ({', '.join(roles)})" if roles else ""
+        return f"{member.get('name', '?')}{suffix}{role_part}"[:100]
+
+    def _add_button(self, key, style, callback, row, disabled=False):
+        btn = ui.Button(label=t(key, self.lang), style=style, row=row, disabled=disabled)
+        btn.callback = callback
+        self.add_item(btn)
+
+    def _render(self) -> str:
+        """Rebuild all items from the stored event; return the message content."""
+        lang = self.lang
+        self.clear_items()
+        event, _, _ = _get_event_by_dbid(self.guild_id, self.db_id)
+        order = {st: i for i, st in enumerate(SQUAD_TYPES)}
+        squads = sorted(
+            (event or {}).get("squads", {}).items(),
+            key=lambda kv: (order.get(kv[1].get("type"), len(order)), _squad_number_key(kv[0])))
+        lines = [self.last_result] if self.last_result else []
+        lines.append(" · ".join(
+            f"{n} ({len(s.get('members', []))}/{s.get('size', 0)})" for n, s in squads)
+            or t("admin.no_squads", lang))
+
+        source, member = self._find(squads, self.selected_uid) if self.selected_uid else (None, None)
+        if member is None:
+            # Page 1 — pick the player (also the fallback when they vanished meanwhile).
+            self.selected_uid = self.target = self.swap_uid = None
+            opts = [discord.SelectOption(label=self._member_label(m, f" — {n}"), value=m["user_id"])
+                    for n, s in squads for m in s.get("members", []) if m.get("user_id")]
+            # ponytail: 4 selects = 100 players (a full Squad server); page if events ever exceed it.
+            for i in range(0, min(len(opts), 100), 25):
+                block = opts[i:i + 25]
+                sel = ui.Select(placeholder=t("edit_squads.pick_player", lang, a=i + 1, b=i + len(block)),
+                                options=block, row=i // 25)
+                sel.callback = self._on_player(sel)
+                self.add_item(sel)
+            self._add_button("edit_squads.done_button", discord.ButtonStyle.secondary, self._done, 4)
+            return "\n".join(lines)
+
+        # Page 2 — pick the target squad (+ swap partner when it is full).
+        lines.append(t("edit_squads.selected", lang, name=member.get("name", "?"), squad=source))
+        stype = dict(squads)[source].get("type")
+        targets = [(n, s) for n, s in squads if n != source and s.get("type") == stype]
+        if self.target not in {n for n, _ in targets}:
+            self.target = self.swap_uid = None
+        full = False
+        if not targets:
+            lines.append(t("edit_squads.no_other_squad", lang))
+        else:
+            # ponytail: one select caps targets at 25 squads of ONE type (150+ infantry
+            # players) — unreachable on a 100-player server; chain selects if that changes.
+            sel = ui.Select(
+                placeholder=t("edit_squads.pick_target", lang), row=0,
+                options=[discord.SelectOption(
+                    label=f"{n} ({len(s.get('members', []))}/{s.get('size', 0)})"[:100],
+                    value=n, default=n == self.target) for n, s in targets[:25]])
+            sel.callback = self._on_target(sel)
+            self.add_item(sel)
+            dest = dict(targets).get(self.target)
+            full = bool(dest) and len(dest.get("members", [])) >= dest.get("size", 0)
+            if full:
+                members = [m for m in dest.get("members", []) if m.get("user_id")]
+                if self.swap_uid not in {m["user_id"] for m in members}:
+                    self.swap_uid = None
+                swap = ui.Select(
+                    placeholder=t("edit_squads.pick_swap", lang), row=1,
+                    options=[discord.SelectOption(label=self._member_label(m), value=m["user_id"],
+                                                  default=m["user_id"] == self.swap_uid)
+                             for m in members])
+                swap.callback = self._on_swap(swap)
+                self.add_item(swap)
+            else:
+                self.swap_uid = None
+        ready = bool(self.target) and (not full or bool(self.swap_uid))
+        self._add_button("edit_squads.move_button", discord.ButtonStyle.success, self._move, 2,
+                         disabled=not ready)
+        self._add_button("edit_squads.back_button", discord.ButtonStyle.secondary, self._back, 2)
+        self._add_button("edit_squads.done_button", discord.ButtonStyle.secondary, self._done, 2)
+        return "\n".join(lines)
+
+    async def _rerender(self, interaction):
+        self.message = interaction.message
+        await interaction.response.edit_message(content=self._render(), view=self)
+
+    def _on_player(self, sel):
+        async def cb(interaction):
+            self.selected_uid = sel.values[0]
+            self.target = self.swap_uid = None
+            self.last_result = ""
+            await self._rerender(interaction)
+        return cb
+
+    def _on_target(self, sel):
+        async def cb(interaction):
+            self.target = sel.values[0]
+            self.swap_uid = None
+            await self._rerender(interaction)
+        return cb
+
+    def _on_swap(self, sel):
+        async def cb(interaction):
+            self.swap_uid = sel.values[0]
+            await self._rerender(interaction)
+        return cb
+
+    async def _back(self, interaction):
+        self.selected_uid = self.target = self.swap_uid = None
+        await self._rerender(interaction)
+
+    async def _done(self, interaction):
+        self.stop()
+        await interaction.response.edit_message(view=None)
+
+    async def _move(self, interaction):
+        gid = self.guild_id
+        lang = self.lang
+        uid, target, swap_uid = self.selected_uid, self.target, self.swap_uid
+        status = "failed"
+        name = other = from_squad = "?"
+        db_id = self.db_id
+        async with _get_guild_lock(gid):
+            event, user_assignments, db_id = _get_event_by_dbid(gid, self.db_id)
+            if event and is_player_mode(event):
+                squads = list(event.get("squads", {}).items())
+                from_squad, member = self._find(squads, uid)
+                _, other_member = self._find(squads, swap_uid) if swap_uid else (None, None)
+                name = (member or {}).get("name", "?")
+                other = (other_member or {}).get("name", "?")
+                status = _player_move(event, user_assignments, uid, target, swap_uid)
+                if status in ("moved", "swapped"):
+                    save_event(db_id, event, user_assignments)
+
+        if status == "moved":
+            self.last_result = t("edit_squads.moved", lang, name=name, squad=target)
+        elif status == "swapped":
+            self.last_result = t("edit_squads.swapped", lang, name=name, other=other)
+        else:
+            self.last_result = t("edit_squads.failed", lang)
+        self.selected_uid = self.target = self.swap_uid = None
+        await self._rerender(interaction)
+
+        if status == "moved":
+            await send_to_log_channel(
+                t("log.player_squad_moved", lang, user=name, from_squad=from_squad,
+                  squad=target, admin=interaction.user.name),
+                guild=interaction.guild)
+        elif status == "swapped":
+            await send_to_log_channel(
+                t("log.player_squad_swapped", lang, user=name, from_squad=from_squad,
+                  other=other, squad=target, admin=interaction.user.name),
+                guild=interaction.guild)
+        if status in ("moved", "swapped"):
+            await update_event_displays(gid, db_id)
 
 
 class _AdminSquadRegView(BaseView):
