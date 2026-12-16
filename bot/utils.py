@@ -822,6 +822,56 @@ def _player_unregister(event: dict, user_assignments: dict, user_id) -> tuple:
     return True, squad_name, promoted
 
 
+def _player_move(event: dict, user_assignments: dict, user_id, target: str,
+                 swap_uid=None) -> str:
+    """Admin "Edit squads": move a squad member into another squad of the same
+    type, or swap them with `swap_uid` when the target is full. Member dicts
+    (incl. roles) move unchanged. Deliberately no compaction and no SL
+    rebalance — either would undo the organizer's move. An emptied source
+    squad is deleted.
+
+    Returns 'moved', 'swapped', or an error status ('not_registered',
+    'no_target', 'same_squad', 'type_mismatch', 'target_full',
+    'swap_not_in_target') — on error nothing is changed.
+    """
+    uid = str(user_id)
+    squads = event.get("squads", {})
+    source_name = (user_assignments.get(uid) or [None])[0]
+    source = squads.get(source_name)
+    member = next((m for m in (source or {}).get("members", [])
+                   if m.get("user_id") == uid), None)
+    if member is None:
+        return "not_registered"
+    dest = squads.get(target)
+    if dest is None:
+        return "no_target"
+    if target == source_name:
+        return "same_squad"
+    if dest.get("type") != source.get("type"):
+        return "type_mismatch"
+
+    dest_members = dest.setdefault("members", [])
+    if swap_uid is None:
+        if len(dest_members) >= dest.get("size", 0):
+            return "target_full"
+        source["members"].remove(member)
+        dest_members.append(member)
+        user_assignments[uid] = [target]
+        if not source["members"]:
+            del squads[source_name]
+        return "moved"
+
+    other = next((m for m in dest_members if m.get("user_id") == str(swap_uid)), None)
+    if other is None:
+        return "swap_not_in_target"
+    src_members = source["members"]
+    src_members[src_members.index(member)] = other
+    dest_members[dest_members.index(other)] = member
+    user_assignments[uid] = [target]
+    user_assignments[str(swap_uid)] = [source_name]
+    return "swapped"
+
+
 def _rebalance_squad_leaders(event: dict, user_assignments: dict) -> list:
     """Move a spare Squad Leader into any infantry squad left without one.
 
