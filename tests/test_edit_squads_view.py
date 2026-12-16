@@ -154,7 +154,7 @@ class EditSquadsViewTest(unittest.TestCase):
             view.selected_uid, view.target = uid, "Infantry 2"
             view._render()
             self._run(_button(view, "edit_squads.move_button").callback(_Interaction()))
-        self.assertNotIn("Infantry 1", self.store.event["squads"])
+        self.assertEqual(self.store.event["squads"]["Infantry 1"]["members"], [])  # middle squad stays
         self.assertEqual(len(self.store.event["squads"]["Infantry 2"]["members"]), 3)
 
     def test_stale_move_reports_failure_without_saving(self):

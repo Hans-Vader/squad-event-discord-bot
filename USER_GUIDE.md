@@ -300,7 +300,7 @@ When adding a squad as admin, the selected representative user counts toward the
 
 ### Admin Panel — Player Mode
 
-In player mode the admin panel has 9 buttons in 3 rows — the Squad and Caster rows are replaced with a single Player row:
+In player mode the admin panel has 10 buttons in 3 rows — the Squad and Caster rows are replaced with a single Player row:
 
 | Row | Button | Description |
 |---|---|---|
@@ -311,7 +311,7 @@ In player mode the admin panel has 9 buttons in 3 rows — the Squad and Caster 
 | Registration | **Open Registration** | Open registration manually — gated behind a confirmation prompt (opening may send a ping to the configured roles) |
 | Registration | **Close Registration** | Close registration manually — gated behind a confirmation prompt |
 | Registration | **Consolidate Squads** | Merge partially-filled squads and drop empty ones — gated behind a confirmation prompt. Also happens automatically when the event starts. Player mode only. |
-| Registration | **Edit Squads** | Move a firmly-registered player into another squad of the same type — or, if that squad is full, swap them with one of its members. Several moves in a row; the bot does not re-sort squads or move Squad Leaders afterwards (a squad left without one gets the ⚠️). A squad emptied this way is removed. Player mode only. |
+| Registration | **Edit Squads** | Move a firmly-registered player into another squad of the same type — or, if that squad is full, swap them with one of its members. Several moves in a row; the move itself triggers no re-sorting and no Squad Leader shuffle (a squad left without one gets the ⚠️). Later automatic steps still apply: an unregistration or the consolidation at event start fills gaps from the last squad and may move a spare Squad Leader — so moves that leave a gap in an earlier squad are best done after the start. An emptied last squad is removed; an emptied squad in the middle stays and is refilled by the next sign-ups. Player mode only. |
 | Event | **Edit Event** | Opens DM-based editing session |
 | Event | **Delete Event** | Delete the event with confirmation |
 

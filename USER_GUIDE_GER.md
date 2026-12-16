@@ -300,7 +300,7 @@ Beim Hinzufügen eines Squads als Admin wird der ausgewählte Vertreter für das
 
 ### Admin-Panel — Spieler-Modus
 
-Im Spieler-Modus hat das Admin-Panel 9 Buttons in 3 Reihen — die Squad- und Caster-Reihen werden durch eine einzige Spieler-Reihe ersetzt:
+Im Spieler-Modus hat das Admin-Panel 10 Buttons in 3 Reihen — die Squad- und Caster-Reihen werden durch eine einzige Spieler-Reihe ersetzt:
 
 | Reihe | Button | Beschreibung |
 |---|---|---|
@@ -311,7 +311,7 @@ Im Spieler-Modus hat das Admin-Panel 9 Buttons in 3 Reihen — die Squad- und Ca
 | Anmeldung | **Anmeldung öffnen** | Anmeldung manuell öffnen — hinter einer Bestätigungsabfrage abgesichert (beim Öffnen kann ein Ping an die konfigurierten Rollen gesendet werden) |
 | Anmeldung | **Anmeldung schließen** | Anmeldung manuell schließen — hinter einer Bestätigungsabfrage abgesichert |
 | Anmeldung | **Squads zusammenlegen** | Teilweise gefüllte Squads zusammenlegen und leere Squads entfernen — hinter einer Bestätigungsabfrage abgesichert. Passiert automatisch auch beim Event-Start. Nur im Spieler-Modus verfügbar. |
-| Anmeldung | **Squads bearbeiten** | Einen fest angemeldeten Spieler in einen anderen Squad desselben Typs verschieben — oder, wenn der Squad voll ist, mit einem seiner Mitglieder tauschen. Mehrere Verschiebungen nacheinander möglich; der Bot sortiert danach nicht neu und verteilt keine Squad Leader um (ein Squad ohne SL bekommt das ⚠️). Ein dadurch leerer Squad wird entfernt. Nur im Spieler-Modus verfügbar. |
+| Anmeldung | **Squads bearbeiten** | Einen fest angemeldeten Spieler in einen anderen Squad desselben Typs verschieben — oder, wenn der Squad voll ist, mit einem seiner Mitglieder tauschen. Mehrere Verschiebungen nacheinander möglich; das Verschieben selbst sortiert nicht neu und verteilt keine Squad Leader um (ein Squad ohne SL bekommt das ⚠️). Spätere Automatiken greifen weiterhin: Eine Abmeldung oder das Zusammenlegen beim Event-Start füllt Lücken aus dem letzten Squad auf und kann einen überzähligen Squad Leader verschieben — Verschiebungen, die eine Lücke in einem früheren Squad hinterlassen, also am besten nach dem Start machen. Ein leer gewordener letzter Squad wird entfernt; ein leerer Squad in der Mitte bleibt bestehen und wird mit den nächsten Anmeldungen wieder gefüllt. Nur im Spieler-Modus verfügbar. |
 | Event | **Event bearbeiten** | Öffnet DM-basierte Bearbeitungssitzung |
 | Event | **Event löschen** | Event mit Bestätigung löschen |
 

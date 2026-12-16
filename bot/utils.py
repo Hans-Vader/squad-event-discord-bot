@@ -855,9 +855,14 @@ def _player_move(event: dict, user_assignments: dict, user_id, target: str,
         if len(dest_members) >= dest.get("size", 0):
             return "target_full"
         source["members"].remove(member)
-        dest_members.append(member)
+        # Front, not end: compaction fills gaps by popping the LAST member of
+        # the last squad, which would pull a just-moved player straight back.
+        dest_members.insert(0, member)
         user_assignments[uid] = [target]
-        if not source["members"]:
+        same_type = [n for n, s in squads.items() if s.get("type") == source.get("type")]
+        if not source["members"] and source_name == max(same_type, key=_squad_number_key):
+            # Only the trailing squad goes: a middle gap would break the
+            # don't-waste layout, which sizes new squads by their index.
             del squads[source_name]
         return "moved"
 

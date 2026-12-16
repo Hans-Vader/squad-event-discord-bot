@@ -86,7 +86,9 @@ class PlayerMoveTests(unittest.TestCase):
     def test_move_into_free_seat(self):
         event, ua = _fixture()
         self.assertEqual(utils._player_move(event, ua, "u1", "Infantry 2"), "moved")
-        moved = event["squads"]["Infantry 2"]["members"][-1]
+        # Inserted at the FRONT, so later compaction (which pops from the end of
+        # the last squad) doesn't pull the moved player straight back.
+        moved = event["squads"]["Infantry 2"]["members"][0]
         self.assertEqual(moved["user_id"], "u1")
         self.assertEqual(moved["roles"], ["Squad Leader"])
         self.assertEqual(ua["u1"], ["Infantry 2"])
@@ -135,6 +137,28 @@ class PlayerMoveTests(unittest.TestCase):
         self.assertIn("Infantry 2", event["squads"])  # u8 still there
         self.assertEqual(utils._player_move(event, ua, "u8", "Infantry 1"), "moved")
         self.assertNotIn("Infantry 2", event["squads"])
+
+    def test_emptied_middle_squad_kept(self):
+        # Deleting a middle squad would break the don't-waste capacity layout
+        # (_try_place_player sizes new squads by their index).
+        event, ua = _fixture()
+        event["squads"]["Infantry 3"] = {"type": "infantry", "size": 6, "members": [_m("u9", "U9")]}
+        ua["u9"] = ["Infantry 3"]
+        utils._player_move(event, ua, "u7", "Infantry 3")
+        utils._player_move(event, ua, "u8", "Infantry 3")
+        self.assertEqual(event["squads"]["Infantry 2"]["members"], [])
+
+    def test_moved_player_survives_start_consolidation(self):
+        squads = {
+            "Infantry 1": {"type": "infantry", "size": 6, "members": [_m(f"p{i}", f"P{i}") for i in range(6)]},
+            "Infantry 2": {"type": "infantry", "size": 6, "members": [_m(f"p{i}", f"P{i}") for i in range(6, 12)]},
+            "Infantry 3": {"type": "infantry", "size": 6, "members": [_m(f"p{i}", f"P{i}") for i in range(12, 16)]},
+        }
+        event, ua = _event(squads), _ua(squads)
+        self.assertEqual(utils._player_move(event, ua, "p0", "Infantry 3"), "moved")
+        utils.consolidate_all_player_squads(event, ua)
+        self.assertEqual(ua["p0"], ["Infantry 3"])
+        self.assertEqual(ua["p15"], ["Infantry 1"])
 
     def test_int_user_id_accepted(self):
         event, ua = _fixture()
