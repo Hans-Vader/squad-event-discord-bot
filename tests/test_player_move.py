@@ -148,7 +148,7 @@ class PlayerMoveTests(unittest.TestCase):
         utils._player_move(event, ua, "u8", "Infantry 3")
         self.assertEqual(event["squads"]["Infantry 2"]["members"], [])
 
-    def test_moved_player_survives_start_consolidation(self):
+    def test_moved_player_survives_manual_consolidation(self):
         squads = {
             "Infantry 1": {"type": "infantry", "size": 6, "members": [_m(f"p{i}", f"P{i}") for i in range(6)]},
             "Infantry 2": {"type": "infantry", "size": 6, "members": [_m(f"p{i}", f"P{i}") for i in range(6, 12)]},
@@ -172,6 +172,73 @@ class PlayerMoveTests(unittest.TestCase):
         utils._player_move(event, ua, "u1", "Infantry 2")
         self.assertEqual(_uids(event, "Infantry 1"), ["u2", "u3", "u4", "u5", "u6"])
         self.assertFalse(utils._squad_has_sl(event["squads"]["Infantry 1"]))
+
+
+
+def _squads_after_edit():
+    """Infantry 1 (4/6) + Infantry 2 (4/6), arranged by an organizer move."""
+    squads = {
+        "Infantry 1": {"type": "infantry", "size": 6, "members": [
+            _m("s1", "S1", ["Squad Leader"]), _m("s2", "S2", ["Squad Leader"]),
+            _m("a", "A"), _m("b", "B"), _m("c", "C"), _m("d", "D")]},
+        "Infantry 2": {"type": "infantry", "size": 6, "members": [
+            _m("s3", "S3", ["Squad Leader"]), _m("e", "E")]},
+    }
+    event, ua = _event(squads), _ua(squads)
+    event["max_player_slots"] = 50
+    event["player_slots_used"] = 8
+    for uid in ("c", "d"):
+        assert utils._player_move(event, ua, uid, "Infantry 2") == "moved"
+    return event, ua
+
+
+class AfterEditTests(unittest.TestCase):
+    """Once an organizer hand-placed players, the bot moves nobody on its own."""
+
+    def _layout(self, event):
+        return {n: [m["user_id"] for m in s["members"]] for n, s in event["squads"].items()}
+
+    def test_register_then_unregister_moves_nobody(self):
+        # The reported case: 4/6 + 4/6, someone signs up and right away out again.
+        event, ua = _squads_after_edit()
+        before = self._layout(event)
+        self.assertEqual(utils._player_register(event, ua, "x", "X", "infantry"),
+                         ("Infantry 1", "registered"))
+        utils._player_unregister(event, ua, "x")
+        self.assertEqual(self._layout(event), before)
+
+    def test_unregister_after_edit_skips_sl_rebalance(self):
+        event, ua = _squads_after_edit()
+        utils._player_unregister(event, ua, "s3")  # Infantry 2 loses its only SL
+        self.assertEqual(ua["s2"], ["Infantry 1"])  # spare SL is NOT pulled over
+        self.assertFalse(utils._squad_has_sl(event["squads"]["Infantry 2"]))
+
+    def test_unregister_after_edit_still_drops_trailing_empty_squad(self):
+        event, ua = _squads_after_edit()
+        for uid in ("s3", "e", "c", "d"):
+            utils._player_unregister(event, ua, uid)
+        self.assertNotIn("Infantry 2", event["squads"])
+        self.assertEqual(self._layout(event)["Infantry 1"], ["s1", "s2", "a", "b"])
+
+    def test_event_start_consolidation_skipped_after_edit(self):
+        event, ua = _squads_after_edit()
+        before = self._layout(event)
+        self.assertEqual(utils.consolidate_all_player_squads(event, ua, auto=True), 0)
+        self.assertEqual(self._layout(event), before)
+
+    def test_manual_consolidation_still_packs_after_edit(self):
+        event, ua = _squads_after_edit()
+        utils.consolidate_all_player_squads(event, ua)
+        self.assertEqual(len(event["squads"]["Infantry 1"]["members"]), 6)
+
+    def test_without_edit_unregister_still_compacts(self):
+        squads = {
+            "Infantry 1": {"type": "infantry", "size": 6, "members": [_m(f"p{i}", "P") for i in range(6)]},
+            "Infantry 2": {"type": "infantry", "size": 6, "members": [_m("q1", "Q1"), _m("q2", "Q2")]},
+        }
+        event, ua = _event(squads), _ua(squads)
+        utils._player_unregister(event, ua, "p0")
+        self.assertEqual(ua["q2"], ["Infantry 1"])  # unchanged default behavior
 
 
 if __name__ == "__main__":

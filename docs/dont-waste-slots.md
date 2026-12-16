@@ -44,7 +44,7 @@ Further mechanics:
 Nobody picks sizes — the bot plans the capacities:
 
 - **Pre-planned layout.** Auto-created squads get their capacity from a deterministic layout: base-size squads first, the minimal-plan oversized pairs as the last squads (pool 8, cap 14 → squads 1–10 as 6er, then 7er pair, then 9er pair). Players fill squads in order, so the oversized capacity is used only after the regular squads are full — and nobody is waitlisted while planned seats remain.
-- **Consolidation re-plans.** At event start (or via the admin Consolidate button) the capacities are re-derived from the **actual** player count: as many base squads as possible plus the minimal oversized pairs for the overflow (88 players at base 6 → 12× 6er + one 8er pair), then members are compacted into that layout. Whatever churn happened before, the event starts with a clean, paired, minimal layout. The per-unregister compaction deliberately does **not** re-plan — otherwise capacities would shrink mid-registration and could never grow back.
+- **Consolidation re-plans.** At event start (or via the admin Consolidate button) the capacities are re-derived from the **actual** player count: as many base squads as possible plus the minimal oversized pairs for the overflow (88 players at base 6 → 12× 6er + one 8er pair), then members are compacted into that layout. Whatever churn happened before, the event starts with a clean, paired, minimal layout — unless an organizer arranged squads with *Edit Squads*, which skips the automatic run at start (the button still works). The per-unregister compaction deliberately does **not** re-plan — otherwise capacities would shrink mid-registration and could never grow back.
 
 ## Display
 

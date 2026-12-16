@@ -677,7 +677,11 @@ def _compact_player_squads(event: dict, user_assignments: dict, squad_type: str,
     if replan and squad_type == "infantry" and dont_waste_slots_active(event):
         displaced = _replan_player_capacities(event, squads, type_names)
 
-    for i, name in enumerate(type_names):
+    # After an organizer hand-placed players ("Edit squads"), the automatic
+    # per-unregister compaction moves nobody — only the explicit consolidation
+    # (replan) still packs. Trailing empty squads are still dropped below.
+    pull = replan or not event.get("squads_edited")
+    for i, name in enumerate(type_names if pull else []):
         squad = squads[name]
         size = squad.get("size", 0)
         members = squad.setdefault("members", [])
@@ -716,14 +720,19 @@ def _compact_player_squads(event: dict, user_assignments: dict, squad_type: str,
             break
 
 
-def consolidate_all_player_squads(event: dict, user_assignments: dict) -> int:
+def consolidate_all_player_squads(event: dict, user_assignments: dict,
+                                  auto: bool = False) -> int:
     """Compact every player-mode squad type: pack members into the fewest
     squads of each type and drop emptied ones. Reuses `_compact_player_squads`,
     which also keeps `user_assignments` in sync for moved members.
 
     Returns the number of squads removed (0 ⇒ already compact / nothing to do).
     Idempotent: a second call on a compact layout is a no-op returning 0.
+    `auto` (the event-start run) is skipped once an organizer edited squads by
+    hand; the manual "Consolidate squads" button still packs.
     """
+    if auto and event.get("squads_edited"):
+        return 0
     squads = event.get("squads", {})
     before = len(squads)
     for squad_type in _SQUAD_TYPES:
@@ -830,6 +839,10 @@ def _player_move(event: dict, user_assignments: dict, user_id, target: str,
     rebalance — either would undo the organizer's move. An emptied source
     squad is deleted.
 
+    A successful move sets `event["squads_edited"]`: from then on the bot no
+    longer rearranges members on its own (unregister compaction, SL rebalance,
+    event-start consolidation).
+
     Returns 'moved', 'swapped', or an error status ('not_registered',
     'no_target', 'same_squad', 'type_mismatch', 'target_full',
     'swap_not_in_target') — on error nothing is changed.
@@ -859,6 +872,7 @@ def _player_move(event: dict, user_assignments: dict, user_id, target: str,
         # the last squad, which would pull a just-moved player straight back.
         dest_members.insert(0, member)
         user_assignments[uid] = [target]
+        event["squads_edited"] = True
         same_type = [n for n, s in squads.items() if s.get("type") == source.get("type")]
         if not source["members"] and source_name == max(same_type, key=_squad_number_key):
             # Only the trailing squad goes: a middle gap would break the
@@ -874,6 +888,7 @@ def _player_move(event: dict, user_assignments: dict, user_id, target: str,
     dest_members[dest_members.index(other)] = member
     user_assignments[uid] = [target]
     user_assignments[str(swap_uid)] = [source_name]
+    event["squads_edited"] = True
     return "swapped"
 
 
@@ -888,6 +903,8 @@ def _rebalance_squad_leaders(event: dict, user_assignments: dict) -> list:
     Returns [(uid, name, target_squad), ...] for each moved leader (for logging).
     ponytail: infantry-only — "Squad Leader" is an infantry-only role (ROLES_BY_TYPE).
     """
+    if event.get("squads_edited"):
+        return []  # organizer arranged squads by hand: keep them, the embed flags ⚠️
     squads = event.get("squads", {})
     inf = [(n, s) for n, s in squads.items() if s.get("type") == "infantry"]
     moved: list = []

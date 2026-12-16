@@ -275,7 +275,7 @@ You can configure an event to automatically spawn a follow-up. Set this up via D
 
 **How the lifecycle works:**
 
-- At `start` — registration automatically closes. New signups / unregistrations / squad swaps are rejected. In player mode, partially-filled squads are automatically consolidated at this point.
+- At `start` — registration automatically closes. New signups / unregistrations / squad swaps are rejected. In player mode, partially-filled squads are automatically consolidated at this point — unless an organizer arranged them with **Edit Squads**.
 - At `start + duration` — for **non-recurring** events, the summary is logged to the log channel and the embed is deleted. Done.
 - At `start + duration` — for **recurring** events, nothing visible happens yet. The embed stays in the channel as a read-only snapshot of the final state.
 - At `start + duration + spawn delay` — for **recurring** events, the old summary is logged, the embed is deleted, and a fresh event is created and posted automatically. The new event inherits all configuration (name, slot sizes, role pings, recurrence, duration, spawn delay) and resets runtime state.
@@ -310,8 +310,8 @@ In player mode the admin panel has 10 buttons in 3 rows — the Squad and Caster
 | Player | **Ask registered** (📨) | Remind the **firmly-registered** players (seated in a squad or as caster — not waitlisted) to confirm their attendance. Same picker/delivery as *Ask tentatives* (pick recipients + **Continue**, or **Ask all**; then thread or DM). The reminder asks anyone who can't make it to withdraw via the **Decline** button — no active confirmation is tracked; the organizer simply sees who unregisters. If nobody is registered, clicking it just says so. |
 | Registration | **Open Registration** | Open registration manually — gated behind a confirmation prompt (opening may send a ping to the configured roles) |
 | Registration | **Close Registration** | Close registration manually — gated behind a confirmation prompt |
-| Registration | **Consolidate Squads** | Merge partially-filled squads and drop empty ones — gated behind a confirmation prompt. Also happens automatically when the event starts. Player mode only. |
-| Registration | **Edit Squads** | Move a firmly-registered player into another squad of the same type — or, if that squad is full, swap them with one of its members. Several moves in a row; the move itself triggers no re-sorting and no Squad Leader shuffle (a squad left without one gets the ⚠️). Later automatic steps still apply: an unregistration or the consolidation at event start fills gaps from the last squad and may move a spare Squad Leader — so moves that leave a gap in an earlier squad are best done after the start. An emptied last squad is removed; an emptied squad in the middle stays and is refilled by the next sign-ups. Player mode only. |
+| Registration | **Consolidate Squads** | Merge partially-filled squads and drop empty ones — gated behind a confirmation prompt. Also happens automatically when the event starts, unless squads were arranged with *Edit Squads*. Player mode only. |
+| Registration | **Edit Squads** | Move a firmly-registered player into another squad of the same type — or, if that squad is full, swap them with one of its members. Several moves in a row. After the first move the bot **moves nobody on its own** for this event: an unregistration leaves its gap (the next sign-up or waitlist promotion fills it), no Squad Leader is shuffled (a squad without one gets the ⚠️), and the automatic consolidation at event start is skipped. *Consolidate Squads* still packs on demand. An emptied last squad is removed; an emptied squad in the middle stays and is refilled by the next sign-ups. Player mode only. |
 | Event | **Edit Event** | Opens DM-based editing session |
 | Event | **Delete Event** | Delete the event with confirmation |
 

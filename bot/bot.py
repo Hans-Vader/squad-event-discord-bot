@@ -7010,9 +7010,10 @@ async def check_events_loop():
                     event["is_closed"] = True
                     is_closed = True
                     # Consolidate partially-filled player squads once, as the event
-                    # begins, so the roster going in is compact.
+                    # begins, so the roster going in is compact — unless an organizer
+                    # arranged the squads by hand (auto=True respects that).
                     if is_player_mode(event):
-                        removed = consolidate_all_player_squads(event, user_assignments)
+                        removed = consolidate_all_player_squads(event, user_assignments, auto=True)
                         if removed:
                             bot.loop.create_task(send_to_log_channel(
                                 t("log.squads_consolidated", lang, name=event["name"], count=removed),
