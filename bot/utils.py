@@ -1564,9 +1564,9 @@ def format_event_details(event: dict, lang: str = "de",
                 rep = data.get("rep_name")
                 rep_suffix = f" — {rep}" if rep else ""
                 blocks.append(f"**{data.get('name', squad_id)}** (👥 {sq_size}){rep_suffix}")
-        # With more than two squads, a leading zero-width line adds a blank gap
+        # With more than one squad, a leading zero-width line adds a blank gap
         # under the type header (Discord strips a bare "\n").
-        gap = ["\u200b"] if len(blocks) > 2 else []
+        gap = ["\u200b"] if len(blocks) > 1 else []
         for i, value in enumerate(_chunk_field_blocks(gap + (blocks or [t("embed.no_entries", lang)]))):
             embed.add_field(name=name if i == 0 else "\u200b", value=value, inline=False)
 
