@@ -1432,6 +1432,7 @@ def format_event_details(event: dict, lang: str = "de",
     # Event start (Discord timestamp)
     event_date_str = event["date"]
     event_time_str = event.get("time", "20:00")
+    event_ts = None
     try:
         event_dt = datetime.strptime(f"{event_date_str} {event_time_str}", "%d.%m.%Y %H:%M")
         event_ts = int(event_dt.timestamp())
@@ -1462,8 +1463,10 @@ def format_event_details(event: dict, lang: str = "de",
             embed.add_field(name=t("embed.reminder", lang),
                             value=t("embed.reminder_sent", lang, minutes=format_minutes(reminder_minutes, lang)), inline=True)
         else:
-            embed.add_field(name=t("embed.reminder", lang),
-                            value=t("embed.reminder_value", lang, minutes=format_minutes(reminder_minutes, lang)), inline=True)
+            value = t("embed.reminder_value", lang, minutes=format_minutes(reminder_minutes, lang))
+            if event_ts is not None:
+                value += f"\n<t:{event_ts - reminder_minutes * 60}:R>"
+            embed.add_field(name=t("embed.reminder", lang), value=value, inline=True)
 
     # Slot overview
     inf_size = event.get("infantry_squad_size", 6)
@@ -1586,7 +1589,7 @@ def format_event_details(event: dict, lang: str = "de",
                     rep_suffix = f" — {rep_name}" if rep_name else ""
                     wl_text += f"{i+1}. **{squad_name}** (👥 {sq_size}){rep_suffix}\n"
             embed.add_field(
-                name=t("embed.type_waitlist_label", lang, type=t(f"embed.type_{type_key}", lang), count=len(wl)),
+                name="__" + t("embed.type_waitlist_label", lang, type=t(f"embed.type_{type_key}", lang), count=len(wl)) + "__",
                 value=wl_text, inline=False)
 
     # Caster field — always shown when enabled and mode allows casters
@@ -1599,7 +1602,7 @@ def format_event_details(event: dict, lang: str = "de",
         # stored links without deleting them (switching it back on restores them).
         stream_urls = ((event.get("caster_stream_urls") or {})
                        if event.get("caster_stream_links_enabled", False) else {})
-        name = t("embed.caster_overview_compact", lang, count=caster_used, max=max_casters)
+        name = "__" + t("embed.caster_overview_compact", lang, count=caster_used, max=max_casters) + "__"
         if casters:
             caster_text = _clamp_field_lines(
                 [_caster_display(uid, d.get("name", "?"), stream_urls, lang)
@@ -1614,7 +1617,7 @@ def format_event_details(event: dict, lang: str = "de",
             cwl_text = _clamp_field_lines(
                 [f"{i+1}. {_caster_display(uid, wl_name, stream_urls, lang)}"
                  for i, (uid, wl_name) in enumerate(caster_wl)], lang)
-            embed.add_field(name=t("embed.caster_waitlist_label", lang, count=len(caster_wl)), value=cwl_text, inline=False)
+            embed.add_field(name="__" + t("embed.caster_waitlist_label", lang, count=len(caster_wl)) + "__", value=cwl_text, inline=False)
 
     # Tentative ("Vorläufig") players — one field per squad type at the very
     # bottom. They hold no real seat, so they live below the full roster and
@@ -1628,8 +1631,8 @@ def format_event_details(event: dict, lang: str = "de",
             lines = [f"**{e.get('name', '?')}**{_format_role_suffix(_get_member_roles(e), lang, roles_enabled)}"
                      for e in entries]
             embed.add_field(
-                name=t("embed.tentative_label", lang,
-                       type=t(f"embed.type_{type_key}", lang), count=len(entries)),
+                name="__" + t("embed.tentative_label", lang,
+                       type=t(f"embed.type_{type_key}", lang), count=len(entries)) + "__",
                 value="\n".join(lines), inline=False)
 
     # Declined ("Abgemeldet") players — an explicit "not attending", rendered as
@@ -1640,7 +1643,7 @@ def format_event_details(event: dict, lang: str = "de",
     if is_player_mode and declined:
         value = _clamp_field_lines([f"**{d.get('name', '?')}**" for d in declined], lang)
         embed.add_field(
-            name=t("embed.declined_label", lang, count=len(declined)),
+            name="__" + t("embed.declined_label", lang, count=len(declined)) + "__",
             value=value, inline=False)
 
     # Image

@@ -185,7 +185,7 @@ class EditTarget:
         """Return the dict to display/edit, or None if unavailable."""
         raise NotImplementedError
 
-    def overview_embed(self, obj, lang, updated_note=None):
+    async def overview_embed(self, obj, lang, updated_note=None):
         raise NotImplementedError
 
     async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
@@ -210,7 +210,8 @@ class EventEditTarget(EditTarget):
         event, _ua, _db = _get_event_by_dbid(guild_id, db_id)
         return event
 
-    def overview_embed(self, obj, lang, updated_note=None):
+    async def overview_embed(self, obj, lang, updated_note=None):
+        obj = {**obj, "embed_image_url": await _fresh_attachment_url(obj.get("embed_image_url"))}
         return _build_edit_main_embed(obj, lang, updated_note=updated_note)
 
     async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
@@ -237,7 +238,7 @@ class GuildEditTarget(EditTarget):
     def load(self, guild_id, channel_id, db_id):
         return get_guild_settings(guild_id) or dict(DEFAULT_GUILD_SETTINGS)
 
-    def overview_embed(self, obj, lang, updated_note=None):
+    async def overview_embed(self, obj, lang, updated_note=None):
         return _build_guild_main_embed(obj, lang, updated_note=updated_note)
 
     async def persist(self, guild_id, channel_id, db_id, prop, new_value, lang, editor_name,
@@ -4303,6 +4304,29 @@ def _prop_short_label(label_key, lang):
 _IMAGE_LINK_MAX = 300
 
 
+_DISCORD_ATTACHMENT_URL = re.compile(r"https://(?:cdn\.discordapp\.com|media\.discordapp\.net)/attachments/")
+
+
+async def _fresh_attachment_url(url):
+    """Re-sign a Discord attachment URL that expires within the hour.
+
+    Discord signs attachment URLs for ~24 h (ex=<hex unix time>), so the URL
+    stored at upload is dead a day later and the editor's image link breaks.
+    Other and still-valid URLs come back unchanged; on any API error, the old one.
+    """
+    if not url or not _DISCORD_ATTACHMENT_URL.match(url):
+        return url
+    ex = re.search(r"[?&]ex=([0-9a-f]+)", url)
+    if ex and int(ex.group(1), 16) > time.time() + 3600:
+        return url
+    try:
+        data = await bot.http.request(discord.http.Route("POST", "/attachments/refresh-urls"),
+                                      json={"attachment_urls": [url]})
+        return data["refreshed_urls"][0]["refreshed"]
+    except (discord.HTTPException, KeyError, IndexError, TypeError):
+        return url
+
+
 def _overview_cell(event, key, vtype, lang):
     """One overview value: a clickable link for the image, else a clamped code span."""
     url = event.get(key) if vtype == "image" else None
@@ -4661,7 +4685,7 @@ async def _refresh_main_view(interaction, user_id, guild_id, channel_id, db_id, 
     if target.kind == "event" and not obj:
         await _notify_event_gone(interaction, user_id, lang, via_modal=via_modal)
         return
-    embed = target.overview_embed(obj, lang, updated_note=updated_note)
+    embed = await target.overview_embed(obj, lang, updated_note=updated_note)
     view = EditMainView(user_id, guild_id, channel_id, db_id, lang)
     _set_active_view(user_id, view)
     if via_modal:
@@ -4693,7 +4717,7 @@ async def _reshow_overview_dm(user_id, guild_id, channel_id, db_id, lang, note=N
     view = EditMainView(user_id, guild_id, channel_id, db_id, lang)
     _set_active_view(user_id, view)
     try:
-        await dm_msg.edit(embed=target.overview_embed(obj, lang, updated_note=note),
+        await dm_msg.edit(embed=await target.overview_embed(obj, lang, updated_note=note),
                           view=view)
     except discord.HTTPException:
         pass
@@ -5394,7 +5418,7 @@ async def start_dm_edit_session(interaction, guild_id, channel_id, db_id, lang,
 
     view = EditMainView(user.id, guild_id, channel_id, db_id, lang)
     try:
-        dm_msg = await dm.send(embed=target.overview_embed(obj, lang), view=view)
+        dm_msg = await dm.send(embed=await target.overview_embed(obj, lang), view=view)
     except discord.Forbidden:
         _active_edit_sessions.pop(user.id, None)
         await interaction.followup.send(t("edit.dm_blocked", lang), ephemeral=True)

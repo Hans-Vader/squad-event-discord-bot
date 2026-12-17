@@ -368,6 +368,22 @@ class TestOverviewLayout(unittest.TestCase):
         self.assertEqual(cell(embed_image_url="https://x.io/" + "a" * 400), "`gesetzt`")
         self.assertEqual(cell(), f"`{t('edit.not_set', 'de')}`")
 
+    def test_expired_attachment_url_is_resigned(self):
+        from unittest.mock import AsyncMock, patch
+        expired = "https://cdn.discordapp.com/attachments/1/2/a.png?ex=6b216f50&is=6b201dd0&hm=ab&"
+        valid = "https://cdn.discordapp.com/attachments/1/2/a.png?ex=ffffffff&is=1&hm=ab&"
+        fresh = "https://cdn.discordapp.com/attachments/1/2/a.png?ex=fffffff0&is=2&hm=cd&"
+        ok = AsyncMock(return_value={"refreshed_urls": [{"original": expired, "refreshed": fresh}]})
+        run = lambda u: asyncio.run(bot._fresh_attachment_url(u))
+        with patch.object(bot.bot.http, "request", ok):
+            self.assertEqual(run(expired), fresh)
+            self.assertEqual(ok.await_count, 1)
+            for u in (valid, "https://x.io/a.png", None):
+                self.assertEqual(run(u), u)
+            self.assertEqual(ok.await_count, 1)
+        with patch.object(bot.bot.http, "request", AsyncMock(return_value={})):
+            self.assertEqual(run(expired), expired)
+
     def test_zero_vehicle_heli_caster_shows_disabled(self):
         ev = _event(max_vehicle_squads=0, max_heli_squads=0, max_caster_slots=0)
         for key in ("max_vehicle_squads", "max_heli_squads", "max_caster_slots"):
