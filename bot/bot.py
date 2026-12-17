@@ -7580,6 +7580,10 @@ async def admin_edit_squad_cmd(interaction: discord.Interaction, squad_name: str
             if not event:
                 await send_feedback(inter, t("general.event_no_longer_exists", lang), ephemeral=True)
                 return
+            if is_player_mode(event):
+                # Player squads/waitlist entries aren't rep teams; the editor re-fits them instead.
+                await send_feedback(inter, t("admin.edit_squad_rep_only", lang), ephemeral=True)
+                return
 
             # Try direct ID lookup first (from autocomplete), then fall back to name search
             if squad_name in event.get("squads", {}):

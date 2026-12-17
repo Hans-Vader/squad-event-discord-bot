@@ -352,7 +352,7 @@ A channel can hold **several active events at once** — each is its own post wi
 
 | Command | Description |
 |---|---|
-| `/admin_edit_squad` | Edit a squad's player size |
+| `/admin_edit_squad` | Edit a squad's player size (rep mode only) |
 | `/admin_waitlist` | Show the complete waitlist |
 | `/admin_user_assignments` | Show all user-squad assignments |
 | `/admin_reset_assignment` | Reset a user's assignment |

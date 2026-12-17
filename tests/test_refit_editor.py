@@ -164,6 +164,18 @@ class TestAdminEditSquadPromotes(unittest.TestCase):
         self.assertEqual(ev["infantry_waitlist"], [])
         self.assertEqual(ev["squads"]["s1"]["size"], 6)
 
+    def test_player_mode_event_is_refused(self):
+        row = get_event_by_id(GUILD, self.db_id)
+        row["event"]["mode"] = "player"
+        save_event(self.db_id, row["event"], row["user_assignments"])
+        inter = MagicMock()
+        inter.guild.id, inter.channel_id = GUILD, CH
+        _run(bot.admin_edit_squad_cmd.callback(inter, "Stuck", 6))
+        ev = get_event_by_id(GUILD, self.db_id)["event"]
+        self.assertEqual([tuple(e) for e in ev["infantry_waitlist"]], [("Stuck", "infantry", 8, "s1", "rep")])
+        self.assertNotIn("s1", ev["squads"])
+        bot.send_feedback.assert_awaited_once_with(inter, t("admin.edit_squad_rep_only", bot._lang(inter)), ephemeral=True)
+
 
 if __name__ == "__main__":
     unittest.main()

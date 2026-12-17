@@ -78,7 +78,7 @@ The admin panel opens via the **Admin** button and provides actions grouped per 
 | `/update` | Refresh event display |
 | `/set_event_roles` | Add roles to the event (ping, squad-rep, community-rep, caster, caster early-access) |
 | `/clear_event_roles` | Clear event roles (all or by category) |
-| `/admin_edit_squad` | Edit a squad's size |
+| `/admin_edit_squad` | Edit a squad's size (rep mode only) |
 | `/admin_waitlist` | Show the current waitlist |
 | `/admin_user_assignments` | Show all user-squad assignments |
 | `/admin_reset_assignment` | Reset a user's assignment |

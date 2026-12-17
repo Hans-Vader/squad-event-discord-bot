@@ -352,7 +352,7 @@ Ein Kanal kann **mehrere aktive Events gleichzeitig** enthalten — jedes ist ei
 
 | Befehl | Beschreibung |
 |---|---|
-| `/admin_edit_squad` | Squad-Größe bearbeiten |
+| `/admin_edit_squad` | Squad-Größe bearbeiten (nur Rep-Modus) |
 | `/admin_waitlist` | Vollständige Warteliste anzeigen |
 | `/admin_user_assignments` | Alle User-Zuweisungen anzeigen |
 | `/admin_reset_assignment` | Zuweisung eines Users zurücksetzen |

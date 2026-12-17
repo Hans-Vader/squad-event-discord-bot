@@ -2629,6 +2629,10 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Squad '{name}' nicht gefunden (weder angemeldet noch auf der Warteliste).",
         "en": "Squad '{name}' not found (not registered or waitlisted).",
     },
+    "admin.edit_squad_rep_only": {
+        "de": "Einzelne Squad-Größen lassen sich nur im Rep-Modus bearbeiten. Im Spieler-Modus änderst du Größen und Anzahlen im Event-Editor.",
+        "en": "Single squad sizes can only be edited in rep mode. In player mode, change sizes and counts in the event editor.",
+    },
     "admin.waitlist_title": {
         "de": "Warteliste — {name}",
         "en": "Waitlist — {name}",
