@@ -232,6 +232,20 @@ def _format_role_suffix(roles, lang, roles_enabled=True) -> str:
     return f" ({', '.join(labels)})"
 
 
+def _chunk_field_blocks(blocks, limit=1024) -> list:
+    """Join blocks with newlines into embed-field values of at most `limit` chars.
+
+    A new value starts only between blocks, so a squad is never split across
+    fields (a single block longer than `limit` is not split either).
+    """
+    chunks = [""]
+    for block in blocks:
+        if chunks[-1] and len(chunks[-1]) + 1 + len(block) > limit:
+            chunks.append("")
+        chunks[-1] += ("\n" if chunks[-1] else "") + block
+    return [c.rstrip("\n") for c in chunks]
+
+
 def _clamp_field_lines(lines, lang, budget=950) -> str:
     """Join lines into one embed-field value that stays under Discord's cap.
 
@@ -1514,43 +1528,43 @@ def format_event_details(event: dict, lang: str = "de",
                     reg[b] = reg.get(b, 0) + 1
                 size_info = " | ".join(f"({reg.get(sz, 0)}/{reg.get(sz, 0) + left}) {size_label}: {sz}"
                                        for sz, left in options)
-        name = t("embed.type_" + type_key, lang) + f" ({count}/{max_count}) [{size_info}]"
-        if squad_group:
-            text = ""
-            for squad_id, data in squad_group.items():
-                if is_player_mode:
-                    members = data.get("members", [])
-                    filled = len(members)
-                    sorted_members = sorted(
-                        members,
-                        key=lambda m: 0 if "Squad Leader" in _get_member_roles(m) else 1)
-                    parts = []
-                    for m in sorted_members:
-                        rls = _get_member_roles(m)
-                        parts.append(f"**{m.get('name', '?')}**{_format_role_suffix(rls, lang, roles_enabled)}")
-                    # One registered player per line for readability; roles of a
-                    # single player stay comma-joined on that player's line.
-                    names = "\n".join(parts) or "—"
-                    # Auto squad names are stored canonically ("Infantry 1");
-                    # localize the label using the known type for display.
-                    raw_name = data.get('name', squad_id)
-                    number = raw_name.rsplit(" ", 1)[-1]
-                    squad_label = (f"{t('squad.label_' + type_key, lang)} {number}"
-                                   if number.isdigit() else raw_name)
-                    # Header on its own line, members listed below it; blank
-                    # line between squads keeps the overview easy to scan.
-                    header = f"**{squad_label}** (👥 {filled}/{data.get('size', 0)})"
-                    if type_key == "infantry" and roles_enabled and filled > 0 and not _squad_has_sl(data):
-                        header += f" ⚠️ {t('embed.no_squad_leader', lang)}"
-                    text += f"{header}:\n{names}\n\n"
-                else:
-                    sq_size = data.get("size", 0)
-                    rep = data.get("rep_name")
-                    rep_suffix = f" — {rep}" if rep else ""
-                    text += f"**{data.get('name', squad_id)}** (👥 {sq_size}){rep_suffix}\n"
-            embed.add_field(name=name, value=text.rstrip("\n"), inline=False)
-        else:
-            embed.add_field(name=name, value=t("embed.no_entries", lang), inline=False)
+        # The type header goes into the value as a markdown heading (field names
+        # can't be enlarged); the size info sits below it as small subtext.
+        heading = f"### {t('embed.type_' + type_key, lang)} ({count}/{max_count})\n-# {size_info}"
+        blocks = []
+        for squad_id, data in squad_group.items():
+            if is_player_mode:
+                members = data.get("members", [])
+                filled = len(members)
+                sorted_members = sorted(
+                    members,
+                    key=lambda m: 0 if "Squad Leader" in _get_member_roles(m) else 1)
+                parts = []
+                for m in sorted_members:
+                    rls = _get_member_roles(m)
+                    parts.append(f"**{m.get('name', '?')}**{_format_role_suffix(rls, lang, roles_enabled)}")
+                # One registered player per line for readability; roles of a
+                # single player stay comma-joined on that player's line.
+                names = "\n".join(parts) or "—"
+                # Auto squad names are stored canonically ("Infantry 1");
+                # localize the label using the known type for display.
+                raw_name = data.get('name', squad_id)
+                number = raw_name.rsplit(" ", 1)[-1]
+                squad_label = (f"{t('squad.label_' + type_key, lang)} {number}"
+                               if number.isdigit() else raw_name)
+                # Header on its own line, members listed below it; blank
+                # line between squads keeps the overview easy to scan.
+                header = f"**{squad_label}** (👥 {filled}/{data.get('size', 0)})"
+                if type_key == "infantry" and roles_enabled and filled > 0 and not _squad_has_sl(data):
+                    header += f" ⚠️ {t('embed.no_squad_leader', lang)}"
+                blocks.append(f"{header}:\n{names}\n")
+            else:
+                sq_size = data.get("size", 0)
+                rep = data.get("rep_name")
+                rep_suffix = f" — {rep}" if rep else ""
+                blocks.append(f"**{data.get('name', squad_id)}** (👥 {sq_size}){rep_suffix}")
+        for value in _chunk_field_blocks([heading] + (blocks or [t("embed.no_entries", lang)])):
+            embed.add_field(name="\u200b", value=value, inline=False)
 
         # Type waitlist — directly below its registered entries
         wl = event.get(f"{type_key}_waitlist", [])

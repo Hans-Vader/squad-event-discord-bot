@@ -248,7 +248,7 @@ class FormatRoleSuffixTest(unittest.TestCase):
 class EmbedRenderingTest(unittest.TestCase):
     def _find_field(self, embed, needle):
         for f in embed.fields:
-            if needle in f.name:
+            if needle in f.name or f.value.startswith("### " + needle):  # squad fields carry their header in the value
                 return f
         return None
 
@@ -304,7 +304,7 @@ class RolesDisabledTest(unittest.TestCase):
 
     def _find_field(self, embed, needle):
         for f in embed.fields:
-            if needle in f.name:
+            if needle in f.name or f.value.startswith("### " + needle):  # squad fields carry their header in the value
                 return f
         return None
 

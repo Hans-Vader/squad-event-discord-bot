@@ -194,7 +194,7 @@ class LeaderlessWarningEmbedTest(unittest.TestCase):
     def _inf_value(self, embed, lang="de"):
         label = t("embed.type_infantry", lang)
         for f in embed.fields:
-            if f.name.startswith(label):
+            if f.value.startswith("### " + label):
                 return f.value
         return None
 
@@ -228,7 +228,7 @@ class LeaderlessWarningEmbedTest(unittest.TestCase):
             _m("v1", "Driver", ["Driver"])]}}
         embed = utils.format_event_details(_event(squads), "de")
         label = t("embed.type_vehicle", "de")
-        veh_val = next((f.value for f in embed.fields if f.name.startswith(label)), None)
+        veh_val = next((f.value for f in embed.fields if f.value.startswith("### " + label)), None)
         self.assertIsNotNone(veh_val)
         self.assertNotIn(t("embed.no_squad_leader", "de"), veh_val)
 
