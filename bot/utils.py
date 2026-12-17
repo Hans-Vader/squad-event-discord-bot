@@ -1532,6 +1532,10 @@ def format_event_details(event: dict, lang: str = "de",
                                        for sz, left in options)
         # Upper case + underline set the type header apart from the bold squad names below.
         name = f"__{t('embed.type_' + type_key, lang).upper()} · {count}/{max_count} · {size_info}__"
+        # With more than one squad of the type, squad headers are underlined and
+        # a leading zero-width line adds a blank gap under the type header
+        # (Discord strips a bare "\n").
+        multi = len(squad_group) > 1
         blocks = []
         for squad_id, data in squad_group.items():
             if is_player_mode:
@@ -1558,15 +1562,14 @@ def format_event_details(event: dict, lang: str = "de",
                 header = f"**{squad_label}** (👥 {filled}/{data.get('size', 0)})"
                 if type_key == "infantry" and roles_enabled and filled > 0 and not _squad_has_sl(data):
                     header += f" ⚠️ {t('embed.no_squad_leader', lang)}"
-                blocks.append(f"__{header}:__\n{names}\n")
+                header = f"__{header}:__" if multi else f"{header}:"
+                blocks.append(f"{header}\n{names}\n")
             else:
                 sq_size = data.get("size", 0)
                 rep = data.get("rep_name")
                 rep_suffix = f" — {rep}" if rep else ""
                 blocks.append(f"**{data.get('name', squad_id)}** (👥 {sq_size}){rep_suffix}")
-        # With more than one squad, a leading zero-width line adds a blank gap
-        # under the type header (Discord strips a bare "\n").
-        gap = ["\u200b"] if len(blocks) > 1 else []
+        gap = ["\u200b"] if multi else []
         for i, value in enumerate(_chunk_field_blocks(gap + (blocks or [t("embed.no_entries", lang)]))):
             embed.add_field(name=name if i == 0 else "\u200b", value=value, inline=False)
 

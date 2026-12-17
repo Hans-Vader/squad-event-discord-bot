@@ -126,6 +126,17 @@ class LargeSquadTests(unittest.TestCase):
         joined = "\n".join(squad_values)
         self.assertTrue(all(f"S{i:02d}" in joined for i in range(40)))
 
+    def test_gap_and_underlined_squad_headers_only_with_several_squads(self):
+        def value(n):
+            ev = _rep(mode="player", name="x", date="01.01.2099", time="20:00")
+            for i in range(1, n + 1):
+                ev["squads"][f"Infantry {i}"] = {"name": f"Infantry {i}", "type": "infantry",
+                                                 "size": 6, "members": []}
+            return next(f.value for f in utils.format_event_details(ev, "en").fields
+                        if f.name.startswith("__⚔️"))
+        self.assertTrue(value(1).startswith("**Infantry 1** (👥 0/6):"))
+        self.assertTrue(value(2).startswith("\u200b\n__**Infantry 1** (👥 0/6):__"))
+
     def test_squad_type_options_sized_only_in_rep_mode(self):
         rep = _rep(large={9: 2}, max_heli_squads=1)
         self.assertEqual([o.value for o in bot._squad_type_options(rep, "en")],
