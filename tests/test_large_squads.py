@@ -110,7 +110,7 @@ class LargeSquadTests(unittest.TestCase):
         _team(ev, "a", 6)
         embed = utils.format_event_details(ev, "en")
         header = next(f.name for f in embed.fields if f.name.startswith("⚔️"))
-        self.assertEqual(header, "⚔️ INFANTRY · 1/6 · (1/4) SIZE 6 | (0/2) SIZE 9")
+        self.assertEqual(header, "⚔️ INFANTRY · 1/6 · (1/4) 👥 6 | (0/2) 👥 9")
 
     def test_long_squad_list_splits_into_fields_under_cap(self):
         ev = _rep(normal=40, name="x", date="01.01.2099", time="20:00")

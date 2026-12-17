@@ -1516,8 +1516,7 @@ def format_event_details(event: dict, lang: str = "de",
         # which case we must not make existing registrants disappear.
         if max_count == 0 and not squad_group and not event.get(f"{type_key}_waitlist"):
             continue
-        size_label = "Größe" if lang == "de" else "Size"
-        size_info = f"{size_label} {size}"
+        size_info = f"👥 {size}"
         if type_key == "infantry":
             # With more than one bucket, each size shows (registered/possible).
             options = infantry_size_options(event)
@@ -1526,10 +1525,10 @@ def format_event_details(event: dict, lang: str = "de",
                 for d in squad_group.values():
                     b = infantry_bucket_of(event, d.get("size", size))
                     reg[b] = reg.get(b, 0) + 1
-                size_info = " | ".join(f"({reg.get(sz, 0)}/{reg.get(sz, 0) + left}) {size_label} {sz}"
+                size_info = " | ".join(f"({reg.get(sz, 0)}/{reg.get(sz, 0) + left}) 👥 {sz}"
                                        for sz, left in options)
         # Upper case sets the type header apart from the bold squad names below.
-        name = f"{t('embed.type_' + type_key, lang)} · {count}/{max_count} · {size_info}".upper()
+        name = f"{t('embed.type_' + type_key, lang).upper()} · {count}/{max_count} · {size_info}"
         blocks = []
         for squad_id, data in squad_group.items():
             if is_player_mode:
