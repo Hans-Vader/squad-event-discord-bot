@@ -28,6 +28,7 @@ class TestPersistRefit(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self._tmp.close()
+        self.addCleanup(setattr, database, "DB_FILE", database.DB_FILE)
         database.DB_FILE = self._tmp.name
         init_db()
         self.ev = build_default_event(dict(DEFAULT_GUILD_SETTINGS), "T", "31.12.2099", "20:00", mode="player",
@@ -122,6 +123,46 @@ class TestRefitTexts(unittest.TestCase):
         sent = [c.args[0] for c in user.send.await_args_list]
         self.assertIn(t("refit.dm_waitlisted", "en", event="T", pos=2), sent)
         self.assertIn(t("refit.dm_moved", "en", event="T", squad="Infantry 1"), sent)
+
+    def test_notify_refit_rep_dm_names_the_team(self):
+        ev = {"name": "T", "mode": "rep", "event_message_id": None,
+              "infantry_waitlist": [("Alpha", "infantry", 6, "a", "rep")]}
+        r = utils.RefitResult(waitlisted=[("a", "Alpha", "infantry")])
+        with patch.object(bot, "_send_squad_dm", new=AsyncMock()) as send:
+            _run(bot._notify_refit(None, GUILD, CH, ev, {}, r, "en"))
+        self.assertIn(t("refit.dm_waitlisted_team", "en", event="T", team="Alpha", pos=1), send.await_args.args[2])
+
+
+class TestAdminEditSquadPromotes(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        self._tmp.close()
+        self.addCleanup(setattr, database, "DB_FILE", database.DB_FILE)
+        database.DB_FILE = self._tmp.name
+        init_db()
+        self.addCleanup(lambda: [os.path.exists(self._tmp.name + s) and os.unlink(self._tmp.name + s)
+                                 for s in ("", "-wal", "-shm")])
+        ev = build_default_event(dict(DEFAULT_GUILD_SETTINGS), "T", "31.12.2099", "20:00", mode="rep",
+                                 max_infantry_squads=2, max_vehicle_squads=0, max_heli_squads=0,
+                                 max_caster_slots=0, large_infantry_squads={})
+        ev["infantry_waitlist"] = [("Stuck", "infantry", 8, "s1", "rep")]  # size without a bucket
+        self.db_id = create_event(GUILD, CH, ev)
+        save_event(self.db_id, ev, {})
+        for p in (patch.object(bot, "update_event_displays", new=AsyncMock()),
+                  patch.object(bot, "send_feedback", new=AsyncMock()),
+                  patch.object(bot, "send_to_log_channel", new=AsyncMock()),
+                  patch.object(bot, "_notify_promoted_squads", new=AsyncMock()),
+                  patch.object(bot, "check_organizer", new=AsyncMock(return_value=True))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_correcting_a_waitlist_entry_promotes_it(self):
+        inter = MagicMock()
+        inter.guild.id, inter.channel_id = GUILD, CH
+        _run(bot.admin_edit_squad_cmd.callback(inter, "Stuck", 6))
+        ev = get_event_by_id(GUILD, self.db_id)["event"]
+        self.assertEqual(ev["infantry_waitlist"], [])
+        self.assertEqual(ev["squads"]["s1"]["size"], 6)
 
 
 if __name__ == "__main__":

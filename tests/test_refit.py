@@ -249,5 +249,29 @@ class RepRefitTests(unittest.TestCase):
         self.assertFalse(r.needs_confirmation)
 
 
+class EmbedAfterRefitTests(unittest.TestCase):
+    def _fields(self, ev):
+        ev.update(name="x", date="01.01.2099", time="20:00")
+        return [f.value for f in utils.format_event_details(ev, "en").fields]
+
+    def test_zeroed_vehicle_keeps_waitlist_visible_rep(self):
+        ev, ua = _ev(mode="rep", veh=1), {}
+        _team(ev, ua, "v1", 2, t="vehicle")
+        _edit(ev, ua, max_vehicle_squads=0)
+        self.assertTrue(any("V1" in v for v in self._fields(ev)))
+
+    def test_zeroed_vehicle_keeps_waitlist_visible_player(self):
+        ev, ua = _ev(veh=1), {}
+        _fill(ev, ua, 2, t="vehicle")
+        _edit(ev, ua, max_vehicle_squads=0)
+        fields = self._fields(ev)
+        self.assertTrue(any("P0" in v and "P1" in v for v in fields))
+
+    def test_empty_zero_type_stays_hidden(self):
+        ev = _ev(veh=0)
+        self.assertFalse(any("Vehicle" in f.name for f in utils.format_event_details(
+            {**ev, "name": "x", "date": "01.01.2099", "time": "20:00"}, "en").fields))
+
+
 if __name__ == "__main__":
     unittest.main()

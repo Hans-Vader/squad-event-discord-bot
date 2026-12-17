@@ -128,7 +128,7 @@ Event creation uses a multi-step wizard:
 - Max squads per user (1–20) — skipped entirely when a registration-role gate is configured, because the limit is then set in the Slot Limits step
 
 **Step 7 — Large squads (skipped when the infantry squad size is already 9):**
-- One dropdown per size (the largest four sizes above the normal size) with an even count each (0–24); Skip keeps the current values
+- One dropdown per size (the largest four sizes above the normal size) with an even count each (0–24); Skip means no large squads
 
 **Step 8 — Confirmation:**
 - Summary embed with all settings including the computed server capacity — confirm or cancel
@@ -163,8 +163,12 @@ Squad sizes and counts (including large squads, and max vehicle/heli squads, whi
 
 - **Grow** (more or bigger squads): the waitlist moves up into the new seats.
 - **Shrink**: the overflow goes to the **front** of the waitlist. Player mode: the last-joined players of a squad that got smaller, and the highest-numbered squads when the count goes down. Rep mode: the newest teams; a size edit simply resizes the teams.
-- **Large size removed**: those teams wait until the size exists again.
+- **Large size removed**: rep mode: those teams wait until the size exists again. Player mode: the removed squads' players go to the front of the waitlist and move into any free seat.
 - Whenever someone would move or a squad would be removed, the editor first shows a **Confirm / Cancel** summary. Nothing is saved until you confirm; the edit is then applied to the current state. Affected people get a DM and one line goes to the log channel.
+
+### Upgrade note
+
+Existing events and server defaults are converted automatically (server size becomes squad counts, "Don't Waste Slots" is gone). Recurring events that had "Don't Waste Slots" on but no squads above the normal size registered lose their large squads; the organizer re-enters them once in the editor (property 22, e.g. `7:2, 9:2`).
 
 ## Recurring Events
 

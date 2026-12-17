@@ -734,8 +734,8 @@ def refit_after_edit(event: dict, user_assignments: dict, before: dict) -> Refit
 
     `event` already holds the new config and recalculated seats; `before` is
     `capacity_config(event)` from before the edit. Squads of a changed size
-    take the new size (deviating sizes keep theirs); squads over their
-    bucket's count go (player: highest-numbered, rep: newest); player squads
+    take the new size (deviating sizes keep theirs); squads in a bucket
+    whose count went down go (player: highest-numbered, rep: newest); player squads
     hand members over their size to the waitlist. Everyone displaced goes to
     the FRONT of their type's waitlist, then the normal promotion runs. Rep
     teams never move on a resize; teams of a removed large size wait until it
@@ -780,6 +780,9 @@ def refit_after_edit(event: dict, user_assignments: dict, before: dict) -> Refit
             buckets.setdefault((st, k), []).append(name)
     for key, names in buckets.items():
         cap = caps.get(key, 0)
+        # ponytail: a paired large resize onto a size an admin already gave a
+        # deviating squad can over-fill that bucket (nobody is moved); upgrade
+        # path: count deviating squads into the before-cap.
         if cap >= caps_before.get(key, 0):
             continue
         if player:  # player: highest-numbered go; rep: newest (dict order) go
@@ -1497,7 +1500,7 @@ def format_event_details(event: dict, lang: str = "de",
         # A type with no capacity is hidden entirely — unless it still holds
         # registered squads (e.g. capacity was edited down after sign-ups), in
         # which case we must not make existing registrants disappear.
-        if max_count == 0 and not squad_group:
+        if max_count == 0 and not squad_group and not event.get(f"{type_key}_waitlist"):
             continue
         size_label = "Größe" if lang == "de" else "Size"
         size_info = f"{size_label}: {size}"

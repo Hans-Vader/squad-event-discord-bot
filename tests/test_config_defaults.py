@@ -75,6 +75,7 @@ class TestGuildTargetLoad(unittest.TestCase):
     def setUp(self):
         self._tmpfile = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self._tmpfile.close()
+        self.addCleanup(setattr, database, "DB_FILE", database.DB_FILE)
         database.DB_FILE = self._tmpfile.name
         init_db()
 
@@ -112,6 +113,7 @@ class TestPersistGuildEdit(unittest.TestCase):
     def setUp(self):
         self._tmpfile = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self._tmpfile.close()
+        self.addCleanup(setattr, database, "DB_FILE", database.DB_FILE)
         database.DB_FILE = self._tmpfile.name
         init_db()
         # Seed settings so save_guild_settings can UPDATE

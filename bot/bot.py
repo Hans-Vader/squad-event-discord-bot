@@ -980,7 +980,7 @@ ROLES_BY_TYPE = {
 
 def _parse_squad_type_value(value: str) -> tuple:
     """Split a squad-type select value into (squad_type, requested_size).
-    Base options use the plain type ("infantry"); oversized infantry options
+    Base options use the plain type ("infantry"); large infantry options
     encode their size as "infantry:<size>"."""
     if ":" in value:
         squad_type, size = value.split(":", 1)
@@ -1160,7 +1160,7 @@ async def register_squad(interaction, guild_id, channel_id, db_id, squad_name, s
                          requested_size=None):
     """Register a squad. Uses guild lock for thread safety.
 
-    `requested_size` carries an oversized infantry pick from the type select;
+    `requested_size` carries a large infantry pick from the type select;
     it is re-validated under the lock because the offerable sizes may have
     changed between the select and the modal submit."""
     lock = _get_guild_lock(guild_id)
@@ -4555,10 +4555,12 @@ async def _notify_event_gone(interaction, user_id, lang, via_modal=False):
 def _build_edit_main_embed(event, lang, updated_note=None):
     """Property overview embed shown at the top of the editor."""
     visible = _visible_edit_properties(event)
+    # Group by property number: 1-4 general, 5-12 and 22 (large squads) squad config.
+    in_squad = lambda p: 5 <= p[0] <= 12 or p[0] == 22
     groups = [
-        ("edit.group.general", visible[0:4]),
-        ("edit.group.squad_config", visible[4:12]),
-        ("edit.group.extras", visible[12:]),
+        ("edit.group.general", [p for p in visible if p[0] <= 4]),
+        ("edit.group.squad_config", [p for p in visible if in_squad(p)]),
+        ("edit.group.extras", [p for p in visible if p[0] > 12 and not in_squad(p)]),
     ]
     embed = discord.Embed(
         title=t("edit.title", lang),
@@ -4774,11 +4776,11 @@ async def _notify_refit(guild, guild_id, channel_id, event, user_assignments, re
         try:
             wl = event.get(_waitlist_key(squad_type), [])
             pos = next((i for i, e in enumerate(wl, 1) if len(e) > 3 and e[3] == who), len(wl))
-            msg = t("refit.dm_waitlisted", lang, event=event.get("name", ""), pos=pos) + suffix
             if player_mode:
-                await dm(who, msg)
+                await dm(who, t("refit.dm_waitlisted", lang, event=event.get("name", ""), pos=pos) + suffix)
             else:
-                await _send_squad_dm(user_assignments, who, msg)
+                msg = t("refit.dm_waitlisted_team", lang, event=event.get("name", ""), team=name, pos=pos)
+                await _send_squad_dm(user_assignments, who, msg + suffix)
         except Exception as e:
             logger.warning(f"Could not notify waitlisted {who} after a squad re-fit: {e}")
     for uid, name, squad in result.moved:
@@ -7609,6 +7611,8 @@ async def admin_edit_squad_cmd(interaction: discord.Interaction, squad_name: str
                         event[location][i] = tuple(lst)
                         break
                 save_event(db_id, event, user_assignments)
+                # A corrected size may now fit a free bucket: move it up right away.
+                await _process_squad_waitlist(event, user_assignments, db_id, gid, cid)
 
         await send_feedback(inter,
             t("admin.squad_edited", lang, name=display_name, old=old_size, new=new_size),

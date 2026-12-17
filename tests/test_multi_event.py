@@ -41,6 +41,7 @@ class MultiEventDBTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self._tmp.close()
+        self.addCleanup(setattr, database, "DB_FILE", database.DB_FILE)
         database.DB_FILE = self._tmp.name
         database.init_db()
 
@@ -80,6 +81,7 @@ class MigrationTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self._tmp.close()
+        self.addCleanup(setattr, database, "DB_FILE", database.DB_FILE)
         database.DB_FILE = self._tmp.name
 
     def tearDown(self):

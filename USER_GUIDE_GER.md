@@ -146,7 +146,7 @@ Mit `/config_defaults` können die Standardwerte für Event-Erstellung per DM-Di
 Verwende `/create_event`, um ein Event zu erstellen. Der Bot antwortet mit einer Nachricht, die beide Modi nebeneinander erklärt; wähle einen per Button:
 
 - **🪖 Vertreter-Modus** — durchläuft den vollen Wizard unten.
-- **🎮 Spieler-Modus** — überspringt den Caster-Rollen-Schritt und den Max-Squads-pro-User-Schritt, setzt `max_caster_slots = 0` zwangsweise und sodass die Spielerzahl der Server-Größe entspricht (das Infanterie-Squads-Feld gibt es in beiden Modi).
+- **🎮 Spieler-Modus** — überspringt den Caster-Rollen-Schritt und den Max-Squads-pro-User-Schritt, setzt `max_caster_slots = 0` zwangsweise, sodass die Spielerzahl der Server-Größe entspricht (das Infanterie-Squads-Feld gibt es in beiden Modi).
 
 Nach der Modus-Wahl führt dich ein mehrstufiger Wizard durch:
 
@@ -191,7 +191,7 @@ Im Spieler-Modus wird nur das %-Limit für Vorab-Zugang angezeigt.
 - *Spieler-Modus:* Rollen-Auswahl — ob Spieler bei der Anmeldung eine Rolle im Squad (Squad Leader, Medic, Pilot, …) wählen können. **Ist sie deaktiviert, gibt es kein Rollen-Dropdown und im Embed werden keine Rollen angezeigt.** Standard: aktiviert. Kann später auch über den DM-Editor geändert werden.
 
 **Schritt 8 — Große Squads (übersprungen, wenn die Infanterie-Squad-Größe bereits 9 ist):**
-- Pro Größe ein Dropdown (die vier größten Größen über der normalen Infanterie-Größe) mit einer geraden Anzahl von 0 bis 24, gleichmäßig auf beide Teams verteilt. Überspringen behält die aktuellen Werte.
+- Pro Größe ein Dropdown (die vier größten Größen über der normalen Infanterie-Größe) mit einer geraden Anzahl von 0 bis 24, gleichmäßig auf beide Teams verteilt. Überspringen bedeutet keine großen Squads.
 
 **Schritt 9 — Bestätigung:**
 - Zusammenfassungs-Embed mit allen Einstellungen inkl. der berechneten Server-Kapazität — Bestätigen oder Abbrechen
@@ -257,8 +257,12 @@ Du kannst Squad-Größen und -Anzahlen (Eigenschaften 5, 7-11 und 22) ändern, a
 - **Verkleinern:** der Überhang kommt **vorn** auf die Warteliste.
   - *Spieler-Modus:* wird ein Squad kleiner, kommen die zuletzt angemeldeten Spieler auf die Warteliste; sinkt die Anzahl, entfallen die Squads mit den höchsten Nummern und ihre Spieler kommen auf die Warteliste.
   - *Vertreter-Modus:* die neuesten Teams kommen auf die Warteliste; eine Größenänderung passt die Teams einfach an.
-- **Große Größe entfernt:** Teams dieser Größe warten, bis es die Größe wieder gibt.
+- **Große Größe entfernt:** *Vertreter-Modus:* Teams dieser Größe warten, bis es die Größe wieder gibt. *Spieler-Modus:* die Spieler der entfernten Squads kommen vorn auf die Warteliste und rücken auf jeden freien Platz nach.
 - **Bestätigung:** Sobald jemand verschoben würde oder ein Squad entfällt, zeigt der Editor zuerst eine Zusammenfassung mit **Bestätigen** und **Abbrechen**. Erst nach der Bestätigung wird gespeichert, und die Änderung wird dann auf den aktuellen Stand angewendet (zwischenzeitlich können sich Leute an- oder abgemeldet haben). Betroffene bekommen eine DM, und eine Zeile geht in den Log-Kanal.
+
+#### Hinweis zum Upgrade
+
+Bestehende Events und Server-Standardwerte werden automatisch umgerechnet (Server-Größe wird zu Squad-Anzahlen, „Don't Waste Slots“ entfällt). Wiederkehrende Events, bei denen „Don't Waste Slots“ aktiv war, aber keine Squads über der normalen Größe angemeldet waren, verlieren ihre großen Squads; der Organisator trägt sie einmal im Editor neu ein (Eigenschaft 22, z. B. `7:2, 9:2`).
 
 ### Wiederkehrende Events
 
@@ -389,7 +393,7 @@ Die Wartelisten-Semantik ist in beiden Modi identisch — nur die Einheit unters
 - **Automatische Platzierung** — Wenn alle Slots eines Typs belegt sind, wird die neue Anmeldung auf die Warteliste gesetzt. Im Vertreter-Modus ist das ein ganzer Squad; im Spieler-Modus ein einzelner Spieler. Caster haben eine eigene Warteliste im Vertreter-Modus (nicht relevant im Spieler-Modus).
 - **Automatisches Nachrücken** — Sobald ein Platz frei wird (jemand meldet sich ab), rückt der nächste Warteliste-Eintrag automatisch ins Event. Im Vertreter-Modus rückt ein ganzer Squad nach, wenn er reinpasst; im Spieler-Modus rückt ein Spieler in das erste Squad mit Kapazität nach (erstellt ein neues Squad, falls nötig).
 - **Große Squads** — Ein Squad auf der Warteliste behält seine Größe. Er rückt nur nach, wenn für genau diese Größe Platz ist (eine volle große Größe blockiert spätere Einträge nicht); eine nicht mehr konfigurierte Größe wartet weiter.
-- **Reihenfolge** — First Come, First Served. Die Warteliste wird strikt von vorne nach hinten abgearbeitet.
+- **Reihenfolge** — First Come, First Served. Die Warteliste wird von vorne nach hinten abgearbeitet; Einträge, deren Größe keinen freien Squad hat, werden übersprungen.
 - **DM-Benachrichtigung** — Wenn du von der Warteliste ins Event nachrückst, erhältst du eine automatische DM. Im Vertreter-Modus erhält der Squad-Vertreter die DM; im Spieler-Modus der einzelne Spieler.
 - **Log-Channel-Eintrag** — Der Bot schreibt pro Nachrücken einen Eintrag in den Log-Kanal des Servers für den Audit-Trail.
 - **Warteliste einsehen** — Organisatoren sehen die vollständige Warteliste mit `/admin_waitlist`.

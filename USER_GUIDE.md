@@ -191,7 +191,7 @@ Player mode shows only the early-access % cap.
 - *Player mode:* Role selection — whether players may pick an in-squad role (Squad Leader, Medic, Pilot, …) when registering. **When disabled, there is no role dropdown and roles are not shown in the embed.** Default: enabled. Can also be changed later via the DM editor.
 
 **Step 8 — Large squads (skipped when the infantry squad size is already 9):**
-- One dropdown per size (the largest four sizes above the normal infantry size), each with an even count from 0 to 24 split evenly between both teams. Skip keeps the current values.
+- One dropdown per size (the largest four sizes above the normal infantry size), each with an even count from 0 to 24 split evenly between both teams. Skip means no large squads.
 
 **Step 9 — Confirmation:**
 - Summary embed showing all configured settings including the computed server capacity — confirm or cancel
@@ -257,8 +257,12 @@ You may change squad sizes and counts (properties 5, 7-11 and 22) while people a
 - **Shrinking:** the overflow goes to the **front** of the waitlist.
   - *Player mode:* when a squad gets smaller, its last-joined players go to the waitlist; when the count goes down, the highest-numbered squads are removed and their players go to the waitlist.
   - *Rep mode:* the newest teams go to the waitlist; a size edit simply resizes the teams.
-- **Large size removed:** teams of that size wait until the size exists again.
+- **Large size removed:** *Rep mode:* teams of that size wait until the size exists again. *Player mode:* the removed squads' players go to the front of the waitlist and move into any free seat.
 - **Confirmation:** whenever someone would move or a squad would be removed, the editor first shows a summary with **Confirm** and **Cancel**. Nothing is saved until you confirm, and the edit is then applied to the current state (people may have signed up or left in the meantime). Affected people get a DM, and one line is written to the log channel.
+
+#### Upgrade note
+
+Existing events and server defaults are converted automatically (server size becomes squad counts, "Don't Waste Slots" is gone). Recurring events that had "Don't Waste Slots" on but no squads above the normal size registered lose their large squads; the organizer re-enters them once in the editor (property 22, e.g. `7:2, 9:2`).
 
 ### Recurring Events
 
@@ -389,7 +393,7 @@ Waitlist semantics are the same in both modes — only the unit differs (a full 
 - **Automatic placement** — When all slots for a type are taken, the new sign-up goes on the waitlist. In rep mode this is a whole squad; in player mode this is one player. Casters have their own waitlist in rep mode (not applicable in player mode).
 - **Automatic promotion** — When a slot opens up (someone unregisters), the next entry on the waitlist is automatically moved into the event. In rep mode this moves a whole squad if it fits; in player mode this moves one player into the first squad with capacity (creating a new squad if needed).
 - **Large squads** — A waitlisted squad keeps its size. It is promoted only when its own size has room (a full large size does not block later entries), and a size that is no longer configured keeps waiting.
-- **Order** — First come, first served. The waitlist is processed strictly front-to-back.
+- **Order** — First come, first served. The waitlist is processed front-to-back, skipping entries whose size has no free squad.
 - **DM notification** — When you're promoted from the waitlist into the event, you receive an automatic DM. Rep mode DMs the squad rep; player mode DMs the individual player.
 - **Log channel line** — The bot writes a line to the guild log channel per promotion so organizers have an audit trail.
 - **Viewing the waitlist** — Organizers can see the full waitlist with `/admin_waitlist`.

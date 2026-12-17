@@ -1540,6 +1540,10 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "⏳ Die Squad-Größen/-Anzahl von **{event}** wurden geändert: Du bist jetzt auf der Warteliste (Platz {pos}).",
         "en": "⏳ The squad sizes/counts of **{event}** were changed: you are now on the waitlist (position {pos}).",
     },
+    "refit.dm_waitlisted_team": {
+        "de": "⏳ Die Squad-Größen/-Anzahl von **{event}** wurden geändert: Dein Team **{team}** ist jetzt auf der Warteliste (Platz {pos}).",
+        "en": "⏳ The squad sizes/counts of **{event}** were changed: your team **{team}** is now on the waitlist (position {pos}).",
+    },
     "refit.dm_moved": {
         "de": "🔀 Die Squad-Größen/-Anzahl von **{event}** wurden geändert: Du bist jetzt in **{squad}**.",
         "en": "🔀 The squad sizes/counts of **{event}** were changed: you are now in **{squad}**.",
@@ -2362,8 +2366,8 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "Large squads",
     },
     "wizard.large_squads_step_desc": {
-        "de": "Optional: Wie viele Infanterie-Squads sollen größer als die normale Größe sein? Die Anzahl wird gleichmäßig auf beide Teams verteilt. \"Überspringen\" lässt alles bei 0.",
-        "en": "Optional: how many infantry squads should be larger than the normal size? The count is split evenly between both teams. \"Skip\" leaves everything at 0.",
+        "de": "Optional: Wie viele Infanterie-Squads sollen größer als die normale Größe sein? Die Anzahl wird gleichmäßig auf beide Teams verteilt. \"Überspringen\" bedeutet keine großen Squads.",
+        "en": "Optional: how many infantry squads should be larger than the normal size? The count is split evenly between both teams. \"Skip\" means no large squads.",
     },
     "wizard.large_squads_placeholder": {
         "de": "Squads mit {size} Spielern",
