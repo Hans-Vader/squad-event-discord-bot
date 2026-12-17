@@ -155,7 +155,7 @@ After you pick a mode, a multi-step wizard guides you through:
 - Registration start time (date/time or "now"/"sofort" for immediately)
 
 **Step 2 — Server Configuration (Modal):**
-- Infantry squads (number of infantry squads, must be even; the server size is derived from it), max caster slots (0 = casters disabled, and forced to 0 in player mode — the field is hidden), squad sizes (Infantry / Vehicle / Heli, each 1–9 — the in-game squad limit), max vehicle squads, max heli squads
+- Infantry squads (number of infantry squads, must be even in rep mode; the server size is derived from it), max caster slots (0 = casters disabled, and forced to 0 in player mode — the field is hidden), squad sizes (Infantry / Vehicle / Heli, each 1–9 — the in-game squad limit), max vehicle squads, max heli squads
 - All pre-filled from server defaults (`/config_defaults`)
 
 **Step 3 — Registration Roles:**
@@ -191,7 +191,7 @@ Player mode shows only the early-access % cap.
 - *Player mode:* Role selection — whether players may pick an in-squad role (Squad Leader, Medic, Pilot, …) when registering. **When disabled, there is no role dropdown and roles are not shown in the embed.** Default: enabled. Can also be changed later via the DM editor.
 
 **Step 8 — Large squads (skipped when the infantry squad size is already 9):**
-- One dropdown per size (the largest four sizes above the normal infantry size), each with an even count from 0 to 24 split evenly between both teams. Skip means no large squads.
+- One dropdown per size (the largest four sizes above the normal infantry size), with a count from 0 to 24 — in rep mode even and split evenly between both teams, in player mode any count. Skip means no large squads.
 
 **Step 9 — Confirmation:**
 - Summary embed showing all configured settings including the computed server capacity — confirm or cancel
@@ -208,9 +208,9 @@ Casters                     =  2
 Server size                 = 98
 ```
 
-You enter the number of infantry squads; it must be **even** so both teams get the same count (an odd entry is rejected). The player count is the sum of squad count × squad size over all squad types, and the server size is that plus the casters. Events and server defaults created before this change are converted automatically.
+You enter the number of infantry squads; in rep mode it must be **even** so both teams get the same count (an odd entry is rejected); player mode takes any count. The player count is the sum of squad count × squad size over all squad types, and the server size is that plus the casters. Events and server defaults created before this change are converted automatically.
 
-**Large squads:** besides the normal infantry squad size you can add large infantry squads with their own size (above normal, up to 9) and their own even count, e.g. `7:2, 9:2`. The wizard has a **Large squads** step for this (skipped when the infantry size is already 9); later use editor item 22. They add to the seat total like any other squad type. Raising the normal squad size to or past a large size merges that large size into the normal squads. In player mode new squads are opened normal size first, then the large sizes ascending.
+**Large squads:** besides the normal infantry squad size you can add large infantry squads with their own size (above normal, up to 9) and their own count (even in rep mode), e.g. `7:2, 9:2`. The wizard has a **Large squads** step for this (skipped when the infantry size is already 9); later use editor item 22. They add to the seat total like any other squad type. Raising the normal squad size to or past a large size merges that large size into the normal squads. In player mode new squads are opened normal size first, then the large sizes ascending.
 
 ### Editing an Event via DM
 
@@ -223,7 +223,7 @@ Organizers can edit a running event via DM: Click **Edit Event** in the admin pa
 4. Description
 
 **Squad Config:**
-5. Infantry squads (count, must be even)
+5. Infantry squads (count, must be even in rep mode)
 6. Max caster slots
 7. Max vehicle squads
 8. Max heli squads
@@ -242,7 +242,7 @@ Organizers can edit a running event via DM: Click **Edit Event** in the admin pa
 19. Slot limit: early access (% of player slots)
 20. Max squads per early-access role
 21. Role selection at registration (player mode, on/off)
-22. Large squads (format `size:count`, e.g. `7:2, 9:2` — size above the normal size and at most 9, count even; empty removes them)
+22. Large squads (format `size:count`, e.g. `7:2, 9:2` — size above the normal size and at most 9, count at least 1 and even in rep mode; empty removes them)
 23. Stream links for casters (rep mode, on/off)
 
 Each edit applies as soon as you make it — except size/count changes that would move people (see below).

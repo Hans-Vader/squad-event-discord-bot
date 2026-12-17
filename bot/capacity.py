@@ -116,11 +116,16 @@ def format_large_squads(large: dict) -> str:
     return ", ".join(f"{k}:{large[k]}" for k in sorted(large))
 
 
-def large_squads_error(large: dict[int, int], normal_size: int) -> str | None:
-    """i18n key of the first validation problem, or None when the large squads are valid."""
+def large_squads_error(large: dict[int, int], normal_size: int, even: bool = True) -> str | None:
+    """i18n key of the first validation problem, or None when the large squads are valid.
+
+    `even` requires an even count per size (rep mode: both teams get the same number).
+    """
     if any(k <= normal_size or k > MAX_SQUAD_PLAYERS for k in large):
         return "edit.large_squads_size_invalid"
-    if any(v <= 0 or v % 2 for v in large.values()):
+    if any(v <= 0 for v in large.values()):
+        return "edit.large_squads_count_zero"
+    if even and any(v % 2 for v in large.values()):
         return "edit.large_squads_count_odd"
     return None
 

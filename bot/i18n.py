@@ -1772,6 +1772,10 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Ungültiger Wert: Große Squads müssen größer als die normale Größe ({base}) und höchstens {max} sein.",
         "en": "Invalid value: large squads must be bigger than the normal size ({base}) and at most {max}.",
     },
+    "edit.large_squads_count_zero": {
+        "de": "Ungültiger Wert: Die Anzahl großer Squads je Größe muss mindestens 1 sein. Lass eine Größe weg, um sie zu entfernen.",
+        "en": "Invalid value: the number of large squads per size must be at least 1. Leave a size out to remove it.",
+    },
     "edit.large_squads_count_odd": {
         "de": "Ungültiger Wert: Die Anzahl großer Squads je Größe muss gerade sein, damit beide Teams gleich viele haben.",
         "en": "Invalid value: the number of large squads per size must be even so both teams get the same number.",
@@ -2366,8 +2370,8 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "Large squads",
     },
     "wizard.large_squads_step_desc": {
-        "de": "Optional: Wie viele Infanterie-Squads sollen größer als die normale Größe sein? Die Anzahl wird gleichmäßig auf beide Teams verteilt. \"Überspringen\" bedeutet keine großen Squads.",
-        "en": "Optional: how many infantry squads should be larger than the normal size? The count is split evenly between both teams. \"Skip\" means no large squads.",
+        "de": "Optional: Wie viele Infanterie-Squads sollen größer als die normale Größe sein? \"Überspringen\" bedeutet keine großen Squads.",
+        "en": "Optional: how many infantry squads should be larger than the normal size? \"Skip\" means no large squads.",
     },
     "wizard.large_squads_placeholder": {
         "de": "Squads mit {size} Spielern",
@@ -2376,6 +2380,10 @@ _STRINGS: dict[str, dict[str, str]] = {
     "wizard.large_squads_option": {
         "de": "{n} Squads ({per_team} pro Team)",
         "en": "{n} squads ({per_team} per team)",
+    },
+    "wizard.large_squads_option_player": {
+        "de": "{n} Squads",
+        "en": "{n} squads",
     },
     "wizard.large_squads_none": {
         "de": "Keine",

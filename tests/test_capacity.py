@@ -71,8 +71,10 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(capacity.large_squads_error({6: 2}, 6), "edit.large_squads_size_invalid")
         self.assertEqual(capacity.large_squads_error({10: 2}, 6), "edit.large_squads_size_invalid")
         self.assertEqual(capacity.large_squads_error({9: 3}, 6), "edit.large_squads_count_odd")
-        self.assertEqual(capacity.large_squads_error({9: 0}, 6), "edit.large_squads_count_odd")
+        self.assertEqual(capacity.large_squads_error({9: 0}, 6), "edit.large_squads_count_zero")
         self.assertIsNone(capacity.large_squads_error({7: 2, 9: 4}, 6))
+        self.assertIsNone(capacity.large_squads_error({9: 3}, 6, even=False))
+        self.assertEqual(capacity.large_squads_error({9: 0}, 6, even=False), "edit.large_squads_count_zero")
 
     def test_size_changes(self):
         def cfg(**o):

@@ -4368,12 +4368,12 @@ def _apply_property_change(event, key, vtype, special, new_value, lang):
             and new_value > MAX_SQUAD_PLAYERS):
         return False, t("edit.squad_size_max", lang, max=MAX_SQUAD_PLAYERS)
 
-    if key == "max_infantry_squads" and new_value % 2:
+    if key == "max_infantry_squads" and new_value % 2 and not is_player_mode(event):
         return False, t("edit.infantry_squads_odd", lang)
 
     if key == "large_infantry_squads":
         normal = event.get("infantry_squad_size", 6)
-        err_key = large_squads_error(new_value, normal)
+        err_key = large_squads_error(new_value, normal, even=not is_player_mode(event))
         if err_key:
             return False, t(err_key, lang, base=normal, max=MAX_SQUAD_PLAYERS)
         new_value = {str(k): n for k, n in new_value.items()}
@@ -6193,7 +6193,7 @@ def _large_squad_wizard_sizes(normal_size: int) -> list:
 
 
 class WizardLargeSquadsView(BaseView):
-    """Wizard step: how many large infantry squads of each size (even counts, per team split)."""
+    """Wizard step: how many large infantry squads of each size (rep mode: even counts, per team split)."""
 
     def __init__(self, guild_id, channel_id, event, user_assignments, settings, interaction_user):
         super().__init__(timeout=300, title="Wizard Large Squads")
@@ -6209,12 +6209,14 @@ class WizardLargeSquadsView(BaseView):
         self.sizes = _large_squad_wizard_sizes(event.get("infantry_squad_size", 6))
         self._counts = {size: current.get(size, 0) for size in self.sizes}
         self._selects = {}
+        player = is_player_mode(event)
         for row, size in enumerate(self.sizes):  # at most 4 → rows 0-3
-            # 13 options (0, 2, ..., 24): well within Discord's 25-option cap.
+            # Rep: 0, 2, ..., 24 (13 options); player: 0-24 (25 options, exactly Discord's cap).
             options = [discord.SelectOption(
                 label=(t("wizard.large_squads_none", lang) if n == 0
+                       else t("wizard.large_squads_option_player", lang, n=n) if player
                        else t("wizard.large_squads_option", lang, n=n, per_team=n // 2)),
-                value=str(n), default=(n == self._counts[size])) for n in range(0, 25, 2)]
+                value=str(n), default=(n == self._counts[size])) for n in range(0, 25, 1 if player else 2)]
             select = ui.Select(placeholder=t("wizard.large_squads_placeholder", lang, size=size),
                                options=options, min_values=1, max_values=1, row=row)
             select.callback = self._make_callback(size, select)
@@ -6609,7 +6611,7 @@ class EventServerConfigModal(ui.Modal):
         if max_veh < 0 or max_heli < 0:
             await interaction.response.send_message(t("event.invalid_time", lang), ephemeral=True)
             return
-        if infantry_squads < 0 or infantry_squads % 2:
+        if infantry_squads < 0 or (infantry_squads % 2 and mode != "player"):
             await interaction.response.send_message(t("event.invalid_infantry_squads", lang), ephemeral=True)
             return
 

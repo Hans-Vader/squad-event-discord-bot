@@ -98,6 +98,13 @@ class LargeSquadTests(unittest.TestCase):
         self.assertEqual([o.value for o in selects[2].options if o.default], ["2"])
         self.assertEqual({c.row for c in view.children if c not in selects}, {4})
 
+    def test_wizard_view_player_mode_offers_every_count(self):
+        async def build():
+            return bot.WizardLargeSquadsView(1, 2, _rep(mode="player"), {}, {}, None)
+        selects = [c for c in asyncio.run(build()).children if hasattr(c, "options")]
+        self.assertTrue(all([o.value for o in c.options] == [str(n) for n in range(25)] for c in selects))
+        self.assertEqual(selects[0].options[3].label, "3 squads")
+
     def test_event_header_shows_each_bucket(self):
         ev = _rep(normal=4, large={9: 2}, name="x", date="01.01.2099", time="20:00")
         _team(ev, "a", 6)

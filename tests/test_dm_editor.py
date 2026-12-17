@@ -148,6 +148,14 @@ class TestApplyPropertyChange(unittest.TestCase):
         self.assertTrue(err)
         self.assertEqual(ev["max_infantry_squads"], 14)
 
+    def test_odd_infantry_count_allowed_in_player_mode(self):
+        ev = _event(mode="player", max_infantry_squads=14, infantry_squad_size=6,
+                    vehicle_squad_size=2, heli_squad_size=1)
+        ok, err = bot._apply_property_change(ev, "max_infantry_squads", "int_zero", "recalc_slots", 9, "en")
+        self.assertTrue(ok, err)
+        self.assertEqual(ev["max_infantry_squads"], 9)
+        self.assertEqual(ev["max_player_slots"], 9 * 6 + 2 * 2 + 1 * 1)
+
     def test_recurrence_too_frequent_rejected(self):
         ev = _event()  # 120-min event, 5-min spawn offset
         ok, err = bot._apply_property_change(
@@ -290,6 +298,14 @@ class TestLargeSquadsEditor(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(ev["large_infantry_squads"], {"9": 2})
         self.assertEqual(ev["max_player_slots"], 12 * 6 + 18 + 2 * 2 + 1)
+
+    def test_odd_large_squads_allowed_in_player_mode(self):
+        ev = _event(mode="player", max_infantry_squads=12, infantry_squad_size=6,
+                    vehicle_squad_size=2, heli_squad_size=1)
+        ok, err = bot._apply_property_change(ev, "large_infantry_squads", "large_squads", "recalc_slots", {9: 3}, "en")
+        self.assertTrue(ok, err)
+        self.assertEqual(ev["large_infantry_squads"], {"9": 3})
+        self.assertEqual(ev["max_player_slots"], 12 * 6 + 27 + 2 * 2 + 1)
 
     def test_normal_size_merges_large_sizes(self):
         ev = _event(max_infantry_squads=12, infantry_squad_size=6, vehicle_squad_size=2, heli_squad_size=1,

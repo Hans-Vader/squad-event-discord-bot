@@ -155,7 +155,7 @@ Nach der Modus-Wahl führt dich ein mehrstufiger Wizard durch:
 - Anmeldezeitpunkt (Datum/Uhrzeit oder „sofort"/„jetzt" für sofortige Öffnung)
 
 **Schritt 2 — Server-Konfiguration (Modal):**
-- Infanterie-Squads (Anzahl, muss gerade sein; die Server-Größe wird daraus abgeleitet), Max Caster (0 = Caster deaktiviert; im Spieler-Modus fest auf 0 gesetzt und ausgeblendet), Squad-Größen (Inf / Fahr / Heli, jeweils 1–9 — das Squad-Limit im Spiel), Max Fahrzeug-Squads, Max Heli-Squads
+- Infanterie-Squads (Anzahl, im Rep-Modus gerade; die Server-Größe wird daraus abgeleitet), Max Caster (0 = Caster deaktiviert; im Spieler-Modus fest auf 0 gesetzt und ausgeblendet), Squad-Größen (Inf / Fahr / Heli, jeweils 1–9 — das Squad-Limit im Spiel), Max Fahrzeug-Squads, Max Heli-Squads
 - Alle Werte vorausgefüllt aus den Server-Standardwerten (`/config_defaults`)
 
 **Schritt 3 — Anmelde-Rollen:**
@@ -191,7 +191,7 @@ Im Spieler-Modus wird nur das %-Limit für Vorab-Zugang angezeigt.
 - *Spieler-Modus:* Rollen-Auswahl — ob Spieler bei der Anmeldung eine Rolle im Squad (Squad Leader, Medic, Pilot, …) wählen können. **Ist sie deaktiviert, gibt es kein Rollen-Dropdown und im Embed werden keine Rollen angezeigt.** Standard: aktiviert. Kann später auch über den DM-Editor geändert werden.
 
 **Schritt 8 — Große Squads (übersprungen, wenn die Infanterie-Squad-Größe bereits 9 ist):**
-- Pro Größe ein Dropdown (die vier größten Größen über der normalen Infanterie-Größe) mit einer geraden Anzahl von 0 bis 24, gleichmäßig auf beide Teams verteilt. Überspringen bedeutet keine großen Squads.
+- Pro Größe ein Dropdown (die vier größten Größen über der normalen Infanterie-Größe) mit einer Anzahl von 0 bis 24 — im Rep-Modus gerade und gleichmäßig auf beide Teams verteilt, im Spieler-Modus beliebig. Überspringen bedeutet keine großen Squads.
 
 **Schritt 9 — Bestätigung:**
 - Zusammenfassungs-Embed mit allen Einstellungen inkl. der berechneten Server-Kapazität — Bestätigen oder Abbrechen
@@ -208,9 +208,9 @@ Caster                    =  2
 Server-Größe              = 98
 ```
 
-Du gibst die Anzahl der Infanterie-Squads ein; sie muss **gerade** sein, damit beide Teams gleich viele Squads erhalten (eine ungerade Eingabe wird abgelehnt). Die Spielerzahl ist die Summe aus Squad-Anzahl × Squad-Größe über alle Squad-Typen, die Server-Größe ist diese Summe plus Caster. Events und Server-Standardwerte aus der Zeit vor dieser Änderung werden automatisch umgerechnet.
+Du gibst die Anzahl der Infanterie-Squads ein; im Rep-Modus muss sie **gerade** sein, damit beide Teams gleich viele Squads erhalten (eine ungerade Eingabe wird abgelehnt); im Spieler-Modus ist jede Anzahl erlaubt. Die Spielerzahl ist die Summe aus Squad-Anzahl × Squad-Größe über alle Squad-Typen, die Server-Größe ist diese Summe plus Caster. Events und Server-Standardwerte aus der Zeit vor dieser Änderung werden automatisch umgerechnet.
 
-**Große Squads:** Neben der normalen Infanterie-Squad-Größe kannst du große Infanterie-Squads mit eigener Größe (über der normalen, bis 9) und eigener gerader Anzahl anlegen, z. B. `7:2, 9:2`. Der Wizard hat dafür den Schritt **Große Squads** (übersprungen, wenn die Infanterie-Größe bereits 9 ist); später über Editor-Eintrag 22. Sie zählen wie jeder andere Squad-Typ zur Spielerzahl. Wird die normale Squad-Größe auf eine große Größe oder darüber angehoben, geht diese große Größe in die normalen Squads über. Im Spieler-Modus werden neue Squads zuerst in normaler Größe geöffnet, dann in den großen Größen aufsteigend.
+**Große Squads:** Neben der normalen Infanterie-Squad-Größe kannst du große Infanterie-Squads mit eigener Größe (über der normalen, bis 9) und eigener Anzahl (im Rep-Modus gerade) anlegen, z. B. `7:2, 9:2`. Der Wizard hat dafür den Schritt **Große Squads** (übersprungen, wenn die Infanterie-Größe bereits 9 ist); später über Editor-Eintrag 22. Sie zählen wie jeder andere Squad-Typ zur Spielerzahl. Wird die normale Squad-Größe auf eine große Größe oder darüber angehoben, geht diese große Größe in die normalen Squads über. Im Spieler-Modus werden neue Squads zuerst in normaler Größe geöffnet, dann in den großen Größen aufsteigend.
 
 ### Event per DM bearbeiten
 
@@ -223,7 +223,7 @@ Organisatoren können ein laufendes Event per DM bearbeiten: Klicke im Admin-Pan
 4. Beschreibung
 
 **Squad-Konfiguration:**
-5. Infanterie-Squads (Anzahl, muss gerade sein)
+5. Infanterie-Squads (Anzahl, im Rep-Modus gerade)
 6. Max. Caster-Slots
 7. Max. Fahrzeug-Squads
 8. Max. Heli-Squads
@@ -242,7 +242,7 @@ Organisatoren können ein laufendes Event per DM bearbeiten: Klicke im Admin-Pan
 19. Slot-Limit: Vorab-Zugang (% der Spieler-Slots)
 20. Max. Squads pro Vorab-Zugang-Rolle
 21. Rollenauswahl bei Anmeldung (Spieler-Modus, an/aus)
-22. Große Squads (Format `Größe:Anzahl`, z. B. `7:2, 9:2` — Größe über der normalen Größe und höchstens 9, Anzahl gerade; leer entfernt sie)
+22. Große Squads (Format `Größe:Anzahl`, z. B. `7:2, 9:2` — Größe über der normalen Größe und höchstens 9, Anzahl mindestens 1 und im Rep-Modus gerade; leer entfernt sie)
 23. Stream-Links für Caster (Vertreter-Modus, an/aus)
 
 Jede Änderung greift sofort — außer Größen-/Anzahl-Änderungen, die Leute verschieben würden (siehe unten).
