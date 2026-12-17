@@ -1564,7 +1564,8 @@ def format_event_details(event: dict, lang: str = "de",
                 rep = data.get("rep_name")
                 rep_suffix = f" — {rep}" if rep else ""
                 blocks.append(f"**{data.get('name', squad_id)}** (👥 {sq_size}){rep_suffix}")
-        for i, value in enumerate(_chunk_field_blocks(blocks or [t("embed.no_entries", lang)])):
+        # Leading zero-width line = blank gap under the type header (Discord strips a bare "\n").
+        for i, value in enumerate(_chunk_field_blocks(["\u200b"] + (blocks or [t("embed.no_entries", lang)]))):
             embed.add_field(name=name if i == 0 else "\u200b", value=value, inline=False)
 
         # Type waitlist — directly below its registered entries
