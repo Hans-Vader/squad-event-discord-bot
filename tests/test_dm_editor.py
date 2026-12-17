@@ -320,9 +320,59 @@ class TestLargeSquadsEditor(unittest.TestCase):
         ev = _event(large_infantry_squads={"9": 2, "7": 2})
         self.assertEqual(bot._format_property_value(ev, "large_infantry_squads", "large_squads", "en"), "7:2, 9:2")
         self.assertEqual(bot._format_property_value(_event(), "large_infantry_squads", "large_squads", "en"), "none")
-        self.assertIn((22, "large_infantry_squads", "edit.property.large_squads", "large_squads", "recalc_slots"),
-                      bot._EDIT_PROPERTIES)
+        self.assertIn(("edit.group.squads", "large_infantry_squads", "edit.property.large_squads",
+                       "large_squads", "recalc_slots"), bot._EDIT_PROPERTIES)
         self.assertLessEqual(len(bot._visible_edit_properties(_event())), 25)
+
+
+class TestOverviewLayout(unittest.TestCase):
+    """The overview shows only rows that do something, numbered 1..N without gaps."""
+
+    def _keys(self, **over):
+        return [p[1] for p in bot._visible_edit_properties(_event(**over))]
+
+    def test_player_mode_hides_rep_only_rows(self):
+        keys = self._keys(mode="player", community_rep_role_ids=[1])
+        for k in ("max_caster_slots", "max_squads_per_user", "early_access_squads_per_role",
+                  "caster_stream_links_enabled"):
+            self.assertNotIn(k, keys)
+        self.assertIn("community_rep_cap_percent", keys)
+        self.assertIn("player_roles_enabled", keys)
+
+    def test_early_access_limits_need_roles(self):
+        self.assertNotIn("community_rep_cap_percent", self._keys())
+        self.assertNotIn("early_access_squads_per_role", self._keys())
+        keys = self._keys(community_rep_role_ids=[1])
+        self.assertIn("community_rep_cap_percent", keys)
+        self.assertIn("early_access_squads_per_role", keys)
+
+    def test_spawn_offset_only_when_recurring(self):
+        self.assertNotIn("spawn_offset_minutes", self._keys())
+        self.assertIn("spawn_offset_minutes",
+                      self._keys(recurrence={"type": "every_days", "interval": 7}))
+
+    def test_numbers_continuous_and_groups_in_order(self):
+        ev = _event(mode="player")
+        embed = bot._build_edit_main_embed(ev, "de")
+        nums = [int(line.split("`")[1].strip(" .")) for f in embed.fields
+                for line in f.value.split("\n")]
+        self.assertEqual(nums, list(range(1, len(bot._visible_edit_properties(ev)) + 1)))
+        self.assertEqual([f.name for f in embed.fields],
+                         ["Allgemein", "Squads", "Anmeldung", "Wiederholung"])
+
+    def test_image_is_a_link_with_safe_fallback(self):
+        url = "https://cdn.discordapp.com/attachments/1/2/image.png?ex=6b2&is=1&hm=ab&"
+        cell = lambda **o: bot._overview_cell(_event(**o), "embed_image_url", "image", "de")
+        self.assertEqual(cell(embed_image_url=url), f"[ansehen]({url})")
+        self.assertEqual(cell(embed_image_url="https://x.io/a(b).png"), "`gesetzt`")
+        self.assertEqual(cell(embed_image_url="https://x.io/" + "a" * 400), "`gesetzt`")
+        self.assertEqual(cell(), f"`{t('edit.not_set', 'de')}`")
+
+    def test_zero_vehicle_heli_caster_shows_disabled(self):
+        ev = _event(max_vehicle_squads=0, max_heli_squads=0, max_caster_slots=0)
+        for key in ("max_vehicle_squads", "max_heli_squads", "max_caster_slots"):
+            self.assertEqual(bot._format_property_value(ev, key, "int_zero", "de"), "Deaktiviert")
+        self.assertEqual(bot._format_property_value(_event(), "max_heli_squads", "int_zero", "de"), "1")
 
 
 if __name__ == "__main__":

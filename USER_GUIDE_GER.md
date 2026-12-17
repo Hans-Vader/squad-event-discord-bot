@@ -180,7 +180,7 @@ Im Spieler-Modus wird nur das %-Limit für Vorab-Zugang angezeigt.
 - Caster Rollen/User — Wer sich als Caster anmelden darf (Rollen-Gate)
 - Caster-Early-Access Rollen/User — Wer sich als Caster **vor** Anmeldungsstart anmelden darf
 - Ping bei Öffnung
-- Caster-Stream-Links — ob Caster bei der Anmeldung einen Link zu ihrem Stream angeben dürfen. Standard: deaktiviert. Kann später auch über den DM-Editor geändert werden (Eigenschaft 23)
+- Caster-Stream-Links — ob Caster bei der Anmeldung einen Link zu ihrem Stream angeben dürfen. Standard: deaktiviert. Kann später auch über den DM-Editor geändert werden (**Caster-Stream-Links**)
 
 **Schritt 6 — Timing:**
 - Event-Erinnerung — Benachrichtigung X Minuten vor Event-Start (0 = deaktiviert)
@@ -216,34 +216,38 @@ Du gibst die Anzahl der Infanterie-Squads ein; im Rep-Modus muss sie **gerade** 
 
 Organisatoren können ein laufendes Event per DM bearbeiten: Klicke im Admin-Panel auf **Event bearbeiten**. Der Bot sendet dir eine einzelne DM mit einer Übersicht aller Eigenschaften und ihrer aktuellen Werte, einem **Dropdown** zur Auswahl der zu ändernden Eigenschaft und einem **Fertig**-Button. Wähle eine Eigenschaft → ein kleiner Editor erscheint (Texteingabe, Ja/Nein-Schalter oder Wert-Dropdown) → deine Änderung wird **sofort gespeichert** und die Übersicht aktualisiert sich. Drücke **Fertig**, wenn du fertig bist. Die Event-Anzeige im Kanal wird nach jeder Änderung automatisch aktualisiert.
 
+Die Übersicht nummeriert die Zeilen in Anzeigereihenfolge von 1 bis N. Zeilen, die für dieses Event nichts bewirken, sind ausgeblendet (siehe Hinweise in Klammern), daher können die Nummern je Event abweichen.
+
 **Allgemein:**
-1. Event-Name
-2. Datum
-3. Uhrzeit
-4. Beschreibung
+- Name
+- Datum
+- Uhrzeit
+- Dauer (Länge des Events; Standard 2 Std.)
+- Beschreibung
+- Bild (Bild hochladen oder HTTPS-URL einfügen; die Übersicht zeigt einen klickbaren Link **ansehen**)
 
-**Squad-Konfiguration:**
-5. Infanterie-Squads (Anzahl, im Rep-Modus gerade)
-6. Max. Caster-Slots
-7. Max. Fahrzeug-Squads
-8. Max. Heli-Squads
-9. Infanterie-Squad-Größe
-10. Fahrzeug-Squad-Größe
-11. Heli-Squad-Größe
-12. Max. Squads pro Spieler
+**Squads:**
+- Infanterie-Squads (Anzahl, im Rep-Modus gerade)
+- Infanterie-Größe
+- Große Squads (Format `Größe:Anzahl`, z. B. `7:2, 9:2` — Größe über der normalen Größe und höchstens 9, Anzahl mindestens 1 und im Rep-Modus gerade; leer entfernt sie)
+- Fahrzeug-Squads (0 = deaktiviert)
+- Fahrzeug-Größe
+- Heli-Squads (0 = deaktiviert)
+- Heli-Größe
+- Caster-Plätze (nur Vertreter-Modus; 0 = deaktiviert)
+- Max. Squads pro Spieler (nur Vertreter-Modus)
 
-**Extras:**
-13. Event-Erinnerung (Minuten, 0 = deaktivieren)
-14. Anmeldezeitpunkt
-15. Event-Bild (Bild hochladen oder HTTPS-URL einfügen)
-16. Wiederholung (wie das Event zyklisch wiederkehrt — siehe unten)
-17. Eventdauer (Länge des Events; Standard 2 Std.)
-18. Folge-Event erstellen nach (bei Wiederholung: Verzögerung nach dem Ende, bis das nächste Event erstellt wird)
-19. Slot-Limit: Vorab-Zugang (% der Spieler-Slots)
-20. Max. Squads pro Vorab-Zugang-Rolle
-21. Rollenauswahl bei Anmeldung (Spieler-Modus, an/aus)
-22. Große Squads (Format `Größe:Anzahl`, z. B. `7:2, 9:2` — Größe über der normalen Größe und höchstens 9, Anzahl mindestens 1 und im Rep-Modus gerade; leer entfernt sie)
-23. Stream-Links für Caster (Vertreter-Modus, an/aus)
+**Anmeldung:**
+- Anmeldestart
+- Erinnerung (Minuten vor Eventstart, 0 = aus)
+- Vorab-Zugang: Slot-Limit (% der Spieler-Slots; erst wenn Vorab-Zugang-Rollen gesetzt sind)
+- Vorab-Zugang: Squads pro Rolle (nur Vertreter-Modus; erst wenn Vorab-Zugang-Rollen gesetzt sind)
+- Rollenauswahl (nur Spieler-Modus, an/aus)
+- Caster-Stream-Links (nur Vertreter-Modus mit Caster-Plätzen, an/aus)
+
+**Wiederholung:**
+- Wiederholung (wie das Event zyklisch wiederkehrt — siehe unten)
+- Folge-Event nach (nur bei Wiederholung: Verzögerung nach dem Ende, bis das nächste Event erstellt wird)
 
 Jede Änderung greift sofort — außer Größen-/Anzahl-Änderungen, die Leute verschieben würden (siehe unten).
 
@@ -251,7 +255,7 @@ Jede Änderung greift sofort — außer Größen-/Anzahl-Änderungen, die Leute 
 
 #### Größen oder Anzahlen ändern, nachdem Anmeldungen begonnen haben
 
-Du kannst Squad-Größen und -Anzahlen (Eigenschaften 5, 7-11 und 22) ändern, auch wenn sich schon Leute angemeldet haben. Fahrzeug- und Heli-Squads lassen sich ebenfalls auf 0 setzen. Der Bot passt Squads und Warteliste an:
+Du kannst Squad-Größen und -Anzahlen (Infanterie-, große, Fahrzeug- und Heli-Squads samt Größen) ändern, auch wenn sich schon Leute angemeldet haben. Fahrzeug- und Heli-Squads lassen sich ebenfalls auf 0 setzen. Der Bot passt Squads und Warteliste an:
 
 - **Vergrößern** (mehr oder größere Squads): die Warteliste rückt in die neuen Plätze nach.
 - **Verkleinern:** der Überhang kommt **vorn** auf die Warteliste.
@@ -262,11 +266,11 @@ Du kannst Squad-Größen und -Anzahlen (Eigenschaften 5, 7-11 und 22) ändern, a
 
 #### Hinweis zum Upgrade
 
-Bestehende Events und Server-Standardwerte werden automatisch umgerechnet (Server-Größe wird zu Squad-Anzahlen, „Don't Waste Slots“ entfällt). Wiederkehrende Events, bei denen „Don't Waste Slots“ aktiv war, aber keine Squads über der normalen Größe angemeldet waren, verlieren ihre großen Squads; der Organisator trägt sie einmal im Editor neu ein (Eigenschaft 22, z. B. `7:2, 9:2`).
+Bestehende Events und Server-Standardwerte werden automatisch umgerechnet (Server-Größe wird zu Squad-Anzahlen, „Don't Waste Slots“ entfällt). Wiederkehrende Events, bei denen „Don't Waste Slots“ aktiv war, aber keine Squads über der normalen Größe angemeldet waren, verlieren ihre großen Squads; der Organisator trägt sie einmal im Editor neu ein (**Große Squads**, z. B. `7:2, 9:2`).
 
 ### Wiederkehrende Events
 
-Du kannst festlegen, dass ein Event automatisch ein Folgeevent erstellt. Konfiguriert wird das per DM-Bearbeitung über die Eigenschaften 16 (Wiederholung), 17 (Eventdauer) und 18 (Folge-Event erstellen nach).
+Du kannst festlegen, dass ein Event automatisch ein Folgeevent erstellt. Konfiguriert wird das im DM-Editor über **Wiederholung**, **Dauer** und **Folge-Event nach** (erscheint, sobald eine Wiederholung gesetzt ist).
 
 **Wiederholungs-Optionen (12):**
 
@@ -437,13 +441,13 @@ A: Mitglieder einer Rolle mit Vorab-Zugang (oder einer Caster-Early-Access-Rolle
 A: Prüfe, ob du eine nötige Rolle hast (wenn „Rollen mit Anmeldeberechtigung" konfiguriert sind) und ob die Anmeldung bereits geöffnet ist. Eventuell hast du auch das Slot-Limit deiner Anmeldegruppe erreicht. Ohne konfigurierte Rollen kann sich jeder anmelden.
 
 **F: Wie bearbeite ich ein laufendes Event?**
-A: Klicke auf **Admin** → **Event bearbeiten**. Der Bot sendet dir eine DM mit einer Übersicht und einem Dropdown — wähle die zu ändernde Eigenschaft (insgesamt 22), bearbeite sie (die Änderung wird sofort gespeichert) und drücke **Fertig**, wenn du fertig bist.
+A: Klicke auf **Admin** → **Event bearbeiten**. Der Bot sendet dir eine DM mit einer Übersicht und einem Dropdown — wähle die zu ändernde Eigenschaft (es stehen nur die zur Wahl, die für dieses Event etwas bewirken), bearbeite sie (die Änderung wird sofort gespeichert) und drücke **Fertig**, wenn du fertig bist.
 
 **F: Wie lasse ich ein Event automatisch wiederkehren?**
-A: Bearbeite das Event per DM und öffne Eigenschaft 16 (Wiederholung). Wähle einen der 12 Typen — z.B. „Alle X Wochen" für einen wöchentlichen Zyklus oder „Am letzten Sonntag des nächsten Monats" für ein monatliches Muster, das dem Wochentag deines Events folgt. Das Folgeevent wird automatisch erstellt, sobald das aktuelle endet.
+A: Bearbeite das Event per DM und öffne **Wiederholung**. Wähle einen der 12 Typen — z.B. „Alle X Wochen" für einen wöchentlichen Zyklus oder „Am letzten Sonntag des nächsten Monats" für ein monatliches Muster, das dem Wochentag deines Events folgt. Das Folgeevent wird automatisch erstellt, sobald das aktuelle endet.
 
 **F: Wie lange bleibt das alte Event sichtbar, nachdem es zu Ende ist?**
-A: Bei nicht wiederkehrenden Events wird es direkt bei `Ende` archiviert. Bei wiederkehrenden Events bleibt es bis zum Erstellen des Folgeevents sichtbar (gesteuert über Eigenschaft 18, „Folge-Event erstellen nach" — Standard 5 Minuten).
+A: Bei nicht wiederkehrenden Events wird es direkt bei `Ende` archiviert. Bei wiederkehrenden Events bleibt es bis zum Erstellen des Folgeevents sichtbar (gesteuert über **Folge-Event nach** — Standard 5 Minuten).
 
 **F: Warum wurde meine Wiederholungs-Änderung abgelehnt?**
 A: Die nächste Wiederholung würde noch während des aktuellen Events (oder während der Verzögerungs-Phase) anstehen. Verkürze das Event, reduziere die Verzögerung oder wähle einen längeren Wiederholungsrhythmus.
@@ -455,7 +459,7 @@ A: Ein Admin führt `/setup` aus, um Organisator-Rolle, Log-Kanal und Sprache zu
 A: Ein Administrator muss `/sync` ausführen, um die Befehle mit Discord zu synchronisieren.
 
 **F: Wie stelle ich ein Event-Bild ein?**
-A: Bearbeite das Event per DM (Eigenschaft 15). Du kannst ein Bild hochladen oder eine HTTPS-URL einfügen.
+A: Bearbeite das Event per DM (**Bild**). Du kannst ein Bild hochladen oder eine HTTPS-URL einfügen.
 
 ---
 

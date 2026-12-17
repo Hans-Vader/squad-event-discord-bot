@@ -1433,68 +1433,68 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "You already have an active editing session in your DMs.",
     },
     "edit.property.name": {
-        "de": "1. Event-Name",
-        "en": "1. Event name",
+        "de": "Name",
+        "en": "Name",
     },
     "edit.property.date": {
-        "de": "2. Datum (TT.MM.JJJJ)",
-        "en": "2. Date (DD.MM.YYYY)",
+        "de": "Datum",
+        "en": "Date",
     },
     "edit.property.time": {
-        "de": "3. Uhrzeit (HH:MM)",
-        "en": "3. Time (HH:MM)",
+        "de": "Uhrzeit",
+        "en": "Time",
     },
     "edit.property.description": {
-        "de": "4. Beschreibung",
-        "en": "4. Description",
+        "de": "Beschreibung",
+        "en": "Description",
     },
     "edit.property.infantry_squads": {
-        "de": "5. Infanterie-Squads",
-        "en": "5. Infantry squads",
+        "de": "Infanterie-Squads",
+        "en": "Infantry squads",
     },
     "edit.infantry_squads_odd": {
         "de": "Ungültiger Wert: Die Anzahl der Infanterie-Squads muss gerade sein, damit beide Teams gleich viele Squads haben.",
         "en": "Invalid value: the infantry squad count must be even so both teams get the same number of squads.",
     },
     "edit.property.max_casters": {
-        "de": "6. Max. Caster-Plätze",
-        "en": "6. Max caster slots",
+        "de": "Caster-Plätze",
+        "en": "Caster slots",
     },
     "edit.property.max_vehicles": {
-        "de": "7. Max. Fahrzeug-Squads (0 = deaktiviert)",
-        "en": "7. Max vehicle squads (0 = disabled)",
+        "de": "Fahrzeug-Squads",
+        "en": "Vehicle squads",
     },
     "edit.property.max_helis": {
-        "de": "8. Max. Heli-Squads (0 = deaktiviert)",
-        "en": "8. Max heli squads (0 = disabled)",
+        "de": "Heli-Squads",
+        "en": "Heli squads",
     },
     "edit.property.infantry_size": {
-        "de": "9. Infanterie-Squadgröße",
-        "en": "9. Infantry squad size",
+        "de": "Infanterie-Größe",
+        "en": "Infantry size",
     },
     "edit.property.vehicle_size": {
-        "de": "10. Fahrzeug-Squadgröße",
-        "en": "10. Vehicle squad size",
+        "de": "Fahrzeug-Größe",
+        "en": "Vehicle size",
     },
     "edit.property.heli_size": {
-        "de": "11. Heli-Squadgröße",
-        "en": "11. Heli squad size",
+        "de": "Heli-Größe",
+        "en": "Heli size",
     },
     "edit.property.max_squads_user": {
-        "de": "12. Max. Squads pro Spieler",
-        "en": "12. Max squads per player",
+        "de": "Max. Squads pro Spieler",
+        "en": "Max squads per player",
     },
     "edit.property.reminder": {
-        "de": "13. Erinnerung (Min., 0=aus)",
-        "en": "13. Reminder (min, 0=off)",
+        "de": "Erinnerung",
+        "en": "Reminder",
     },
     "edit.property.reg_start": {
-        "de": "14. Registrierungsstart",
-        "en": "14. Registration start",
+        "de": "Anmeldestart",
+        "en": "Registration start",
     },
     "edit.property.image": {
-        "de": "15. Event-Bild (URL)",
-        "en": "15. Event image (URL)",
+        "de": "Bild",
+        "en": "Image",
     },
     "edit.image_hint": {
         "de": "Sende eine HTTPS-URL oder lade ein Bild hoch. Sende 'leer' zum Entfernen.",
@@ -1588,17 +1588,37 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Allgemein",
         "en": "General",
     },
-    "edit.group.squad_config": {
-        "de": "Squad-Konfiguration",
-        "en": "Squad configuration",
+    "edit.group.squads": {
+        "de": "Squads",
+        "en": "Squads",
     },
-    "edit.group.extras": {
-        "de": "Registrierung & Extras",
-        "en": "Registration & extras",
+    "edit.group.registration": {
+        "de": "Anmeldung",
+        "en": "Registration",
+    },
+    "edit.group.recurrence": {
+        "de": "Wiederholung",
+        "en": "Recurrence",
+    },
+    "edit.image_view": {
+        "de": "ansehen",
+        "en": "view",
+    },
+    "edit.image_set": {
+        "de": "gesetzt",
+        "en": "set",
+    },
+    "edit.reminder_hint": {
+        "de": "In Minuten vor Eventstart (z. B. 1440 = 1 Tag), 0 = aus.",
+        "en": "In minutes before the event starts (e.g. 1440 = 1 day), 0 = off.",
+    },
+    "edit.zero_disables_hint": {
+        "de": "0 = deaktiviert.",
+        "en": "0 = disabled.",
     },
     "edit.property.recurrence": {
-        "de": "16. Wiederholung",
-        "en": "16. Recurrence",
+        "de": "Wiederholung",
+        "en": "Recurrence",
     },
     "edit.recurrence.prompt": {
         "de": (
@@ -1733,28 +1753,28 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "Days of month: {days}",
     },
     "edit.property.duration": {
-        "de": "17. Eventdauer",
-        "en": "17. Duration",
+        "de": "Dauer",
+        "en": "Duration",
     },
     "edit.property.spawn_offset": {
-        "de": "18. Folge-Event erstellen nach",
-        "en": "18. Recreate next event after",
+        "de": "Folge-Event nach",
+        "en": "Next event after",
     },
     "edit.property.player_roles_enabled": {
-        "de": "21. Rollenauswahl bei Anmeldung",
-        "en": "21. Role selection at registration",
+        "de": "Rollenauswahl",
+        "en": "Role selection",
     },
     "edit.squad_size_max": {
         "de": "Ungültiger Wert: Squads können maximal {max} Spieler beherbergen.",
         "en": "Invalid value: squads can hold at most {max} players.",
     },
     "edit.property.caster_stream_links": {
-        "de": "23. Stream-Links für Caster",
-        "en": "23. Stream links for casters",
+        "de": "Caster-Stream-Links",
+        "en": "Caster stream links",
     },
     "edit.property.large_squads": {
-        "de": "22. Große Squads (z. B. 7:2, 9:2)",
-        "en": "22. Large squads (e.g. 7:2, 9:2)",
+        "de": "Große Squads",
+        "en": "Large squads",
     },
     "edit.large_squads_hint": {
         "de": "Format: Größe:Anzahl, z. B. `7:2, 9:2` (Anzahl gerade, Größe über der normalen Größe, max. 9). 'leer'/'empty' entfernt alle großen Squads.",
@@ -2019,12 +2039,12 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "Should players be able to optionally pick an in-squad role (e.g. Squad Leader, Medic, Pilot) when registering?",
     },
     "edit.property.early_pct_cap": {
-        "de": "19. Slot-Limit: Vorab-Zugang (%)",
-        "en": "19. Slot limit: early access (%)",
+        "de": "Vorab-Zugang: Slot-Limit",
+        "en": "Early access: slot limit",
     },
     "edit.property.early_squad_cap": {
-        "de": "20. Max. Squads pro Vorab-Zugang-Rolle",
-        "en": "20. Max squads per early-access role",
+        "de": "Vorab-Zugang: Squads pro Rolle",
+        "en": "Early access: squads per role",
     },
     "gate.seat_cap_reached": {
         "de": "Slot-Kontingent deiner Anmeldegruppe: {usage} — würde das Limit überschreiten.",

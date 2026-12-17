@@ -1527,8 +1527,8 @@ def format_event_details(event: dict, lang: str = "de",
                     reg[b] = reg.get(b, 0) + 1
                 size_info = " | ".join(f"({reg.get(sz, 0)}/{reg.get(sz, 0) + left}) 👥 {sz}"
                                        for sz, left in options)
-        # Upper case sets the type header apart from the bold squad names below.
-        name = f"{t('embed.type_' + type_key, lang).upper()} · {count}/{max_count} · {size_info}"
+        # Upper case + underline set the type header apart from the bold squad names below.
+        name = f"__{t('embed.type_' + type_key, lang).upper()} · {count}/{max_count} · {size_info}__"
         blocks = []
         for squad_id, data in squad_group.items():
             if is_player_mode:

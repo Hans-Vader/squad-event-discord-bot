@@ -180,7 +180,7 @@ Player mode shows only the early-access % cap.
 - Caster roles/users — Who can register as caster (role gate)
 - Caster early-access roles/users — Who can register as caster **before** registration opens
 - Ping on open toggle
-- Caster stream links — whether casters may add a link to their stream when registering. Default: disabled. Can also be changed later via the DM editor (property 23)
+- Caster stream links — whether casters may add a link to their stream when registering. Default: disabled. Can also be changed later via the DM editor (**Caster stream links**)
 
 **Step 6 — Timing:**
 - Event reminder — Notification X minutes before event start (0 = disabled)
@@ -216,34 +216,38 @@ You enter the number of infantry squads; in rep mode it must be **even** so both
 
 Organizers can edit a running event via DM: Click **Edit Event** in the admin panel. The bot sends you a single DM with an overview of all properties and their current values, a **dropdown** to pick the property to change, and a **Fertig / Done** button. Pick a property → a small editor appears (a text input, a Yes/No toggle, or a value dropdown) → your change is **saved immediately** and the overview refreshes. Press **Done** when you're finished. The event display in the channel updates automatically after each change.
 
+The overview numbers the rows 1..N in display order. Rows that have no effect on this event are hidden (see the notes in brackets), so the numbers can differ between events.
+
 **General:**
-1. Event name
-2. Date
-3. Time
-4. Description
+- Name
+- Date
+- Time
+- Duration (event length; defaults to 2h)
+- Description
+- Image (upload an image or paste an HTTPS URL; the overview shows a clickable **view** link)
 
-**Squad Config:**
-5. Infantry squads (count, must be even in rep mode)
-6. Max caster slots
-7. Max vehicle squads
-8. Max heli squads
-9. Infantry squad size
-10. Vehicle squad size
-11. Heli squad size
-12. Max squads per user
+**Squads:**
+- Infantry squads (count, must be even in rep mode)
+- Infantry size
+- Large squads (format `size:count`, e.g. `7:2, 9:2` — size above the normal size and at most 9, count at least 1 and even in rep mode; empty removes them)
+- Vehicle squads (0 = disabled)
+- Vehicle size
+- Heli squads (0 = disabled)
+- Heli size
+- Caster slots (rep mode only; 0 = disabled)
+- Max squads per player (rep mode only)
 
-**Extras:**
-13. Event reminder (minutes, 0 = disable)
-14. Registration start time
-15. Event image (upload an image or paste an HTTPS URL)
-16. Recurrence (how the event repeats — see below)
-17. Duration (event length; defaults to 2h)
-18. Recreate next event after (for recurring events: delay after the current event ends before the follow-up is created)
-19. Slot limit: early access (% of player slots)
-20. Max squads per early-access role
-21. Role selection at registration (player mode, on/off)
-22. Large squads (format `size:count`, e.g. `7:2, 9:2` — size above the normal size and at most 9, count at least 1 and even in rep mode; empty removes them)
-23. Stream links for casters (rep mode, on/off)
+**Registration:**
+- Registration start
+- Reminder (minutes before the start, 0 = off)
+- Early access: slot limit (% of player slots; only once early-access roles are set)
+- Early access: squads per role (rep mode only; only once early-access roles are set)
+- Role selection (player mode only, on/off)
+- Caster stream links (rep mode with caster slots only, on/off)
+
+**Recurrence:**
+- Recurrence (how the event repeats — see below)
+- Next event after (only for recurring events: delay after the current event ends before the follow-up is created)
 
 Each edit applies as soon as you make it — except size/count changes that would move people (see below).
 
@@ -251,7 +255,7 @@ If your change would cause the next recurrence to fire during the current event 
 
 #### Changing sizes or counts after sign-ups started
 
-You may change squad sizes and counts (properties 5, 7-11 and 22) while people are already signed up. Vehicle and heli squads can be set to 0 as well. The bot re-fits squads and waitlist:
+You may change squad sizes and counts (infantry, large, vehicle and heli squads and their sizes) while people are already signed up. Vehicle and heli squads can be set to 0 as well. The bot re-fits squads and waitlist:
 
 - **Growing** (more or bigger squads): the waitlist moves up into the new seats.
 - **Shrinking:** the overflow goes to the **front** of the waitlist.
@@ -262,11 +266,11 @@ You may change squad sizes and counts (properties 5, 7-11 and 22) while people a
 
 #### Upgrade note
 
-Existing events and server defaults are converted automatically (server size becomes squad counts, "Don't Waste Slots" is gone). Recurring events that had "Don't Waste Slots" on but no squads above the normal size registered lose their large squads; the organizer re-enters them once in the editor (property 22, e.g. `7:2, 9:2`).
+Existing events and server defaults are converted automatically (server size becomes squad counts, "Don't Waste Slots" is gone). Recurring events that had "Don't Waste Slots" on but no squads above the normal size registered lose their large squads; the organizer re-enters them once in the editor (**Large squads**, e.g. `7:2, 9:2`).
 
 ### Recurring Events
 
-You can configure an event to automatically spawn a follow-up. Set this up via DM edit properties 16 (Recurrence), 17 (Duration), and 18 (Recreate next event after).
+You can configure an event to automatically spawn a follow-up. Set this up in the DM editor via **Recurrence**, **Duration**, and **Next event after** (shown once a recurrence is set).
 
 **Recurrence options (12):**
 
@@ -437,13 +441,13 @@ A: Members of an early-access role (or a caster early-access role) can register 
 A: Check whether you have a required role (when "roles allowed to register" are configured) and whether registration is already open. You may also have hit a slot cap for your role group. If no roles are configured, anyone can register.
 
 **Q: How do I edit a running event?**
-A: Click **Admin** → **Edit Event**. The bot DMs you an overview with a dropdown — pick the property you want to change (22 in total), edit it (the change saves immediately), and press **Done** when finished.
+A: Click **Admin** → **Edit Event**. The bot DMs you an overview with a dropdown — pick the property you want to change (only the ones that affect this event are listed), edit it (the change saves immediately), and press **Done** when finished.
 
 **Q: How do I make an event repeat?**
-A: Edit the event via DM and open property 16 (Recurrence). Pick one of 12 types — for example "Every X weeks" for a weekly cycle, or "Last Sunday of next month" for a monthly pattern that follows your event's weekday. The follow-up event is created automatically when the current one ends.
+A: Edit the event via DM and open **Recurrence**. Pick one of 12 types — for example "Every X weeks" for a weekly cycle, or "Last Sunday of next month" for a monthly pattern that follows your event's weekday. The follow-up event is created automatically when the current one ends.
 
 **Q: How long does the old event stay visible after it ends?**
-A: For non-recurring events, it's archived immediately at `end`. For recurring events, it stays until the follow-up is due (controlled by property 18, Recreate next event after — default 5 minutes).
+A: For non-recurring events, it's archived immediately at `end`. For recurring events, it stays until the follow-up is due (controlled by **Next event after** — default 5 minutes).
 
 **Q: Why was my recurrence edit rejected?**
 A: The next occurrence would fire during the current event (or during the spawn delay window). Shorten the event duration, shorten the spawn delay, or pick a longer recurrence interval.
@@ -455,7 +459,7 @@ A: An admin runs `/setup` to configure the organizer role, log channel, and lang
 A: An administrator needs to run `/sync` to synchronize the commands with Discord.
 
 **Q: How do I set an event image?**
-A: Edit the event via DM (property 15). You can upload an image or paste an HTTPS URL.
+A: Edit the event via DM (**Image**). You can upload an image or paste an HTTPS URL.
 
 ---
 

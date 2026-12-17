@@ -114,36 +114,36 @@ SESSION_SWEEP_INTERVAL = 120
 # Debounced display update tasks per (guild_id, channel_id)
 _display_update_tasks: dict[int, asyncio.Task] = {}
 
-# Data-driven table for the DM edit flow: (number, event_key, i18n_label, value_type, side_effect)
+# Data-driven table for the DM edit flow: (group_i18n, event_key, i18n_label, value_type, side_effect).
+# Row order is display order; the overview numbers the visible rows 1..N, so no gaps.
 _EDIT_PROPERTIES = [
-    (1,  "name",                   "edit.property.name",            "string",          None),
-    (2,  "date",                   "edit.property.date",            "date",            None),
-    (3,  "time",                   "edit.property.time",            "time",            None),
-    (4,  "description",            "edit.property.description",     "string_nullable", None),
-    (5,  "max_infantry_squads",    "edit.property.infantry_squads", "int_zero",        "recalc_slots"),
-    (6,  "max_caster_slots",       "edit.property.max_casters",     "int_zero",        "recalc_slots"),
-    (7,  "max_vehicle_squads",     "edit.property.max_vehicles",    "int_zero",        "recalc_slots"),
-    (8,  "max_heli_squads",        "edit.property.max_helis",       "int_zero",        "recalc_slots"),
-    (9,  "infantry_squad_size",    "edit.property.infantry_size",   "int",             "recalc_slots"),
-    (10, "vehicle_squad_size",     "edit.property.vehicle_size",    "int",             "recalc_slots"),
-    (11, "heli_squad_size",        "edit.property.heli_size",       "int",             "recalc_slots"),
-    (12, "max_squads_per_user",    "edit.property.max_squads_user", "int",             None),
-    (13, "event_reminder_minutes", "edit.property.reminder",        "int_nullable",    None),
-    (14, "registration_start_time","edit.property.reg_start",       "reg_start",       None),
-    (15, "embed_image_url",        "edit.property.image",           "image",           None),
-    (16, "recurrence",             "edit.property.recurrence",      "recurrence",      None),
-    (17, "duration_minutes",       "edit.property.duration",        "duration",        None),
-    (18, "spawn_offset_minutes",   "edit.property.spawn_offset",    "spawn_offset",    None),
-    (19, "community_rep_cap_percent",    "edit.property.early_pct_cap",   "percent",     None),
-    (20, "early_access_squads_per_role", "edit.property.early_squad_cap", "squad_count", None),
-    (21, "player_roles_enabled",   "edit.property.player_roles_enabled","bool",         None),
-    (22, "large_infantry_squads",  "edit.property.large_squads",    "large_squads",    "recalc_slots"),
-    (23, "caster_stream_links_enabled", "edit.property.caster_stream_links", "bool",    None),
+    ("edit.group.general",      "name",                         "edit.property.name",                 "string",          None),
+    ("edit.group.general",      "date",                         "edit.property.date",                 "date",            None),
+    ("edit.group.general",      "time",                         "edit.property.time",                 "time",            None),
+    ("edit.group.general",      "duration_minutes",             "edit.property.duration",             "duration",        None),
+    ("edit.group.general",      "description",                  "edit.property.description",          "string_nullable", None),
+    ("edit.group.general",      "embed_image_url",              "edit.property.image",                "image",           None),
+    ("edit.group.squads",       "max_infantry_squads",          "edit.property.infantry_squads",      "int_zero",        "recalc_slots"),
+    ("edit.group.squads",       "infantry_squad_size",          "edit.property.infantry_size",        "int",             "recalc_slots"),
+    ("edit.group.squads",       "large_infantry_squads",        "edit.property.large_squads",         "large_squads",    "recalc_slots"),
+    ("edit.group.squads",       "max_vehicle_squads",           "edit.property.max_vehicles",         "int_zero",        "recalc_slots"),
+    ("edit.group.squads",       "vehicle_squad_size",           "edit.property.vehicle_size",         "int",             "recalc_slots"),
+    ("edit.group.squads",       "max_heli_squads",              "edit.property.max_helis",            "int_zero",        "recalc_slots"),
+    ("edit.group.squads",       "heli_squad_size",              "edit.property.heli_size",            "int",             "recalc_slots"),
+    ("edit.group.squads",       "max_caster_slots",             "edit.property.max_casters",          "int_zero",        "recalc_slots"),
+    ("edit.group.squads",       "max_squads_per_user",          "edit.property.max_squads_user",      "int",             None),
+    ("edit.group.registration", "registration_start_time",      "edit.property.reg_start",            "reg_start",       None),
+    ("edit.group.registration", "event_reminder_minutes",       "edit.property.reminder",             "int_nullable",    None),
+    ("edit.group.registration", "community_rep_cap_percent",    "edit.property.early_pct_cap",        "percent",         None),
+    ("edit.group.registration", "early_access_squads_per_role", "edit.property.early_squad_cap",      "squad_count",     None),
+    ("edit.group.registration", "player_roles_enabled",         "edit.property.player_roles_enabled", "bool",            None),
+    ("edit.group.registration", "caster_stream_links_enabled",  "edit.property.caster_stream_links",  "bool",            None),
+    ("edit.group.recurrence",   "recurrence",                   "edit.property.recurrence",           "recurrence",      None),
+    ("edit.group.recurrence",   "spawn_offset_minutes",         "edit.property.spawn_offset",         "spawn_offset",    None),
 ]
-# ponytail: 23 rows (numbers 1-23), and _visible_edit_properties
-#           hides exactly one per mode, so the dropdown sits at 22. Discord's hard select
-#           cap is 25 options: past that a second chained select is needed — slicing
-#           [:25] would silently drop the tail.
+# ponytail: 23 rows and _visible_edit_properties hides at least two per mode, so the
+#           dropdown stays well under Discord's hard select cap of 25 options. Past
+#           that a second chained select is needed — slicing [:25] would silently drop the tail.
 
 
 def _get_guild_lock(guild_id: int) -> asyncio.Lock:
@@ -755,11 +755,11 @@ def _member_register_type(member, event):
 
 
 def _exempt_from_user_squad_limit(event, member) -> bool:
-    """Whether a member skips the per-user squad limit (max_squads_per_user, #12).
+    """Whether a member skips the per-user squad limit (max_squads_per_user).
 
     During the early-access window, early-access members are governed by the
     per-role squad cap instead of the per-user limit. Once registration opens the
-    per-role cap lifts and #12 applies to them like everyone else.
+    per-role cap lifts and the per-user limit applies to them like everyone else.
     """
     if event.get("registration_open"):
         return False
@@ -1238,7 +1238,7 @@ async def register_squad(interaction, guild_id, channel_id, db_id, squad_name, s
     type_label = t(f"squad.label_{squad_type}", lang) if squad_type in SQUAD_TYPES else squad_type
     if is_ea_exempt:
         # Early-access member: show their early-access cap usage (post-registration),
-        # not the per-user #12 count they're exempt from.
+        # not the per-user count they're exempt from.
         parts = []
         seat_usage = _seat_cap_usage(event, user_assignments, interaction.guild, interaction.user)
         if seat_usage:
@@ -4052,7 +4052,7 @@ _SPAWN_KEYS = ["1m", "5m", "10m", "30m", "1h", "6h", "1d", "1w"]
 # Registration-limit dropdowns. `None` = "no limit". Both fit Discord's 25-option cap.
 _PERCENT_PRESETS = [None, 1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]
 _COUNT_PRESETS = [None, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
-# Regular per-user squad limit (#12): required value 1–20, no "no limit".
+# Regular per-user squad limit (max_squads_per_user): required value 1–20, no "no limit".
 _REGULAR_SQUAD_PRESETS = list(range(1, 21))
 
 
@@ -4114,12 +4114,18 @@ def _format_spawn_offset_value(minutes, lang):
     return t("edit.spawn_offset.display.custom", lang, n=n)
 
 
+# 0 on these means "off", not "zero of them".
+_ZERO_DISABLES_KEYS = ("max_vehicle_squads", "max_heli_squads", "max_caster_slots")
+
+
 def _format_property_value(event, key, vtype, lang):
     """Format a property value for display in the edit list."""
     not_set = t("edit.not_set", lang)
     val = event.get(key)
     if key == "event_reminder_minutes" and val:
         return format_minutes(val, lang)
+    if key in _ZERO_DISABLES_KEYS and val == 0:
+        return t("edit.bool.disabled", lang)
     if vtype == "bool":
         return t("edit.bool.enabled", lang) if val else t("edit.bool.disabled", lang)
     if vtype in ("string", "string_nullable"):
@@ -4254,19 +4260,26 @@ def _parse_int_list(text):
 
 
 def _visible_edit_properties(event):
-    """Return the editable properties relevant to this event's mode.
+    """Return the editable properties that have an effect on this event.
 
-    Player-mode events have no casters, so the caster stream-link toggle is
-    hidden there; rep-mode events never use the player-mode in-squad-role
-    toggle. Each toggle is hidden in the other mode.
+    Player mode has no casters, a fixed per-user limit of 1 and no per-role
+    squad cap; rep mode has no in-squad role selection. Early-access limits only
+    act once early-access roles are set, the spawn delay only on recurring events.
     """
+    hidden = set()
     if is_player_mode(event):
-        return [p for p in _EDIT_PROPERTIES if p[1] != "caster_stream_links_enabled"]
-    props = [p for p in _EDIT_PROPERTIES if p[1] != "player_roles_enabled"]
-    if event.get("max_caster_slots", 2) == 0:
-        # No caster slots → the toggle would be a no-op the organizer can't see.
-        props = [p for p in props if p[1] != "caster_stream_links_enabled"]
-    return props
+        hidden |= {"max_caster_slots", "max_squads_per_user",
+                   "early_access_squads_per_role", "caster_stream_links_enabled"}
+    else:
+        hidden.add("player_roles_enabled")
+        if event.get("max_caster_slots", 2) == 0:
+            # No caster slots → the toggle would be a no-op the organizer can't see.
+            hidden.add("caster_stream_links_enabled")
+    if not event.get("community_rep_role_ids"):
+        hidden |= {"community_rep_cap_percent", "early_access_squads_per_role"}
+    if (event.get("recurrence") or {}).get("type", "never") == "never":
+        hidden.add("spawn_offset_minutes")
+    return [p for p in _EDIT_PROPERTIES if p[1] not in hidden]
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -4281,8 +4294,23 @@ def _visible_edit_properties(event):
 # ═══════════════════════════════════════════════════════════════════════════
 
 def _prop_short_label(label_key, lang):
-    """Property label without the leading 'NN. ' numbering used in the embed."""
-    return t(label_key, lang).split(". ", 1)[-1]
+    """Property label without a leading 'NN. ' numbering (guild-default labels carry one)."""
+    return re.sub(r"^\d+\.\s+", "", t(label_key, lang))
+
+
+# Longest image URL the overview renders as a link: keeps the 'general' field
+# (6 rows, name/description clamped to 100) under Discord's 1024-char cap.
+_IMAGE_LINK_MAX = 300
+
+
+def _overview_cell(event, key, vtype, lang):
+    """One overview value: a clickable link for the image, else a clamped code span."""
+    url = event.get(key) if vtype == "image" else None
+    if url and len(url) <= _IMAGE_LINK_MAX and not any(ch in _STREAM_URL_FORBIDDEN for ch in url):
+        return f"[{t('edit.image_view', lang)}]({url})"
+    if url:
+        return f"`{t('edit.image_set', lang)}`"
+    return f"`{_overview_value(_format_property_value(event, key, vtype, lang))}`"
 
 
 def _overview_value(text, limit=100):
@@ -4554,26 +4582,18 @@ async def _notify_event_gone(interaction, user_id, lang, via_modal=False):
 
 def _build_edit_main_embed(event, lang, updated_note=None):
     """Property overview embed shown at the top of the editor."""
-    visible = _visible_edit_properties(event)
-    # Group by property number: 1-4 general, 5-12 and 22 (large squads) squad config.
-    in_squad = lambda p: 5 <= p[0] <= 12 or p[0] == 22
-    groups = [
-        ("edit.group.general", [p for p in visible if p[0] <= 4]),
-        ("edit.group.squad_config", [p for p in visible if in_squad(p)]),
-        ("edit.group.extras", [p for p in visible if p[0] > 12 and not in_squad(p)]),
-    ]
     embed = discord.Embed(
         title=t("edit.title", lang),
         description=t("edit.select_property_v2", lang),
         color=discord.Color.blue(),
     )
-    for group_key, props in groups:
-        if not props:
-            continue
-        lines = []
-        for num, key, label_key, vtype, special in props:
-            current = _overview_value(_format_property_value(event, key, vtype, lang))
-            lines.append(f"`{num:>2}.` {_prop_short_label(label_key, lang)}:  `{current}`")
+    # Rows of one group are contiguous in the table, so insertion order = display order.
+    groups = {}
+    for num, (group_key, key, label_key, vtype, special) in enumerate(
+            _visible_edit_properties(event), 1):
+        groups.setdefault(group_key, []).append(
+            f"`{num:>2}.` {t(label_key, lang)}:  {_overview_cell(event, key, vtype, lang)}")
+    for group_key, lines in groups.items():
         embed.add_field(name=t(group_key, lang), value="\n".join(lines), inline=False)
     if updated_note:
         embed.add_field(name="​", value=f"✅ {updated_note}", inline=False)
@@ -4606,7 +4626,7 @@ async def _persist_guild_edit(guild_id, prop, new_value, lang, editor_name):
     Deliberately skips _apply_property_change and update_event_displays —
     guild defaults are not event invariants.
     """
-    num, key, label_key, vtype, special = prop
+    _, key, label_key, vtype, special = prop
     lock = _get_guild_lock(guild_id)
     async with lock:
         settings = get_guild_settings(guild_id) or dict(DEFAULT_GUILD_SETTINGS)
@@ -4696,7 +4716,7 @@ async def _persist_event_edit(guild_id, channel_id, db_id, prop, new_value, lang
     On success also refreshes the public event display, writes a log line and
     notifies the affected people.
     """
-    num, key, label_key, vtype, special = prop
+    _, key, label_key, vtype, special = prop
     lock = _get_guild_lock(guild_id)
     recalc_value = None
     event_name = None
@@ -4800,7 +4820,7 @@ async def _notify_refit(guild, guild_id, channel_id, event, user_assignments, re
 
 
 def _edit_success_note(prop, lang, recalc_value):
-    num, key, label_key, vtype, special = prop
+    _, key, label_key, vtype, special = prop
     note = t("edit.updated_inline", lang, prop=_prop_short_label(label_key, lang))
     if special == "recalc_slots" and recalc_value is not None:
         note = f"{note} · {t('edit.recalculated', lang, slots=recalc_value)}"
@@ -4885,7 +4905,11 @@ async def _apply_edit_dm(user_id, guild_id, channel_id, db_id, lang, prop,
 
 # ── Editor display helpers ─────────────────────────────────────────────────
 
-def _scalar_hint(vtype, lang):
+def _scalar_hint(key, vtype, lang):
+    if key == "event_reminder_minutes":
+        return t("edit.reminder_hint", lang)
+    if key in _ZERO_DISABLES_KEYS:
+        return t("edit.zero_disables_hint", lang)
     if vtype == "reg_start":
         return t("edit.reg_start_hint", lang)
     if vtype == "string_nullable":
@@ -4916,7 +4940,7 @@ def _preset_label(value, vtype, lang):
 
 async def _show_property_editor(interaction, user_id, guild_id, channel_id, db_id, lang, prop):
     """Swap the overview for the editor of a specific property."""
-    num, key, label_key, vtype, special = prop
+    _, key, label_key, vtype, special = prop
     target = _session_target(user_id)
     obj = target.load(guild_id, channel_id, db_id)
     if target.kind == "event" and not obj:
@@ -4947,7 +4971,7 @@ async def _show_property_editor(interaction, user_id, guild_id, channel_id, db_i
         embed = _editor_embed(t("edit.image_hint", lang))
     else:
         view = EditScalarView(user_id, guild_id, channel_id, db_id, lang, prop)
-        embed = _editor_embed(_scalar_hint(vtype, lang) or None)
+        embed = _editor_embed(_scalar_hint(key, vtype, lang) or None)
     _set_active_view(user_id, view)
     await interaction.response.edit_message(embed=embed, view=view)
 
@@ -4970,10 +4994,10 @@ class EditMainView(ui.View):
         else:
             event, _ua, _db = _get_event_by_dbid(guild_id, db_id)
             visible = _visible_edit_properties(event) if event else list(_EDIT_PROPERTIES)
-        # Keep the leading "NN. " numbering so dropdown entries line up with the
-        # numbered overview list above.
-        options = [discord.SelectOption(label=t(p[2], lang)[:100], value=p[1])
-                   for p in visible]
+        # Same 1..N numbering as the overview list above.
+        options = [discord.SelectOption(label=f"{n}. {_prop_short_label(p[2], lang)}"[:100],
+                                        value=p[1])
+                   for n, p in enumerate(visible, 1)]
         select = ui.Select(placeholder=t("edit.pick_property", lang), options=options,
                            min_values=1, max_values=1)
         select.callback = self._on_select
@@ -5075,7 +5099,7 @@ class EditScalarModal(ui.Modal):
     """Single-field text modal; validates via _validate_edit_text on submit."""
 
     def __init__(self, user_id, guild_id, channel_id, db_id, lang, prop):
-        num, key, label_key, vtype, special = prop
+        _, key, label_key, vtype, special = prop
         super().__init__(title=_prop_short_label(label_key, lang)[:45])
         self.user_id = user_id
         self.guild_id = guild_id
@@ -5756,7 +5780,7 @@ class WizardSlotLimitsView(BaseView):
     """Optional per-register-type limits, shown only when a role gate is configured.
 
     Rep mode shows four dropdowns (two seat-% caps + two squad caps); player mode
-    shows only the two % caps (squad limits don't apply; #12 forced to 1). Option
+    shows only the two % caps (squad limits don't apply; max_squads_per_user forced to 1). Option
     labels carry their register-type prefix so a chosen value stays self-explanatory.
     """
 
@@ -6074,7 +6098,7 @@ class WizardSquadLimitView(BaseView):
     """Step 4: configure max squads per user.
 
     Only reached when no role gate is configured — with a gate, the per-user
-    squad limit (#12) is already set in the Slot Limits step and the caller
+    squad limit (max_squads_per_user) is already set in the Slot Limits step and the caller
     skips this step entirely.
     """
 

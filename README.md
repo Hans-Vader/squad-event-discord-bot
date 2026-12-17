@@ -14,10 +14,10 @@ A Discord bot for managing squad-based events with interactive registration, wai
 - **Guided squad registration** — Step-by-step flow with a dropdown for squad type (Infantry/Vehicle/Heli) in rep mode; type + optional multi-role picker (Squad Leader, Medic, Pilot, …) in player mode. The role picker is itself toggleable by the event creator — disable it and players pick no role and no roles show in the embed. Squad Leaders sort to the top of their squad and are routed into squads without an existing SL when capacity allows.
 - **Three squad types** — Infantry, Vehicle, and Heli squads with independent size and count limits
 - **Server slot calculation** — Organizers enter the number of infantry squads; player seats = Σ squad count × squad size over all squad types, and the server size is that plus casters. In rep mode the infantry squad count must be even so both teams get the same count; player mode takes any count. Existing events and guild defaults are converted automatically
-- **Large squads** — Besides the normal infantry squad size, organizers can add extra infantry squad types with their own size (above normal, up to 9) and their own count (even in rep mode), e.g. `7:2, 9:2`. Set in the wizard (**Large squads** step) or via DM edit property 22. In rep mode the squad-type dropdown lists each large size with its remaining count; a full size sends the squad to the waitlist (with its size), where it waits until that size has room. In player mode new squads are opened normal size first, then the large sizes ascending
+- **Large squads** — Besides the normal infantry squad size, organizers can add extra infantry squad types with their own size (above normal, up to 9) and their own count (even in rep mode), e.g. `7:2, 9:2`. Set in the wizard (**Large squads** step) or via the DM editor (**Large squads**). In rep mode the squad-type dropdown lists each large size with its remaining count; a full size sends the squad to the waitlist (with its size), where it waits until that size has room. In player mode new squads are opened normal size first, then the large sizes ascending
 - **Multi-squad support** — Configurable number of squads per player (1–20)
 - **Caster + squad simultaneously** — Players can register as caster AND with squads
-- **Caster stream links** — Optional per-event: casters may add a link to their stream when registering (organizers adding a caster via the admin panel get the same field for them), shown as a clickable **🔴 Stream** link behind their name in the event embed. Pressing the caster button again reopens the field to change or clear the link. Toggled by the organizer during creation and later via DM edit property 23; off by default. Links are validated (http/https only, no whitespace or brackets) so they can't break the embed markup
+- **Caster stream links** — Optional per-event: casters may add a link to their stream when registering (organizers adding a caster via the admin panel get the same field for them), shown as a clickable **🔴 Stream** link behind their name in the event embed. Pressing the caster button again reopens the field to change or clear the link. Toggled by the organizer during creation and later via the DM editor (**Caster stream links**); off by default. Links are validated (http/https only, no whitespace or brackets) so they can't break the embed markup
 - **Role-based access control** — Squad-Rep, Community-Rep, and Caster roles/users restrict who can register (multi-select with roles and individual users)
 - **Early access** — Community-Rep and Caster early-access roles/users can register before the event opens
 - **Automatic waitlist** — Squads and casters are promoted automatically when slots open up (with DM notification)
@@ -151,9 +151,12 @@ The infantry squad count must be even so both teams get the same count; an odd e
 
 Organizers can edit a running event via DM by clicking **Edit Event** in the admin panel. The bot sends a grouped property list:
 
-**General:** Name, Date, Time, Description
-**Squad Config:** Infantry squads (count), Large squads (`7:2, 9:2` = two squads of 7 and two of 9, property 22), Max caster slots, Max vehicle/heli squads, Infantry/vehicle/heli squad size, Max squads per user
-**Extras:** Event reminder, Registration start time, Event image, Recurrence, Duration, Spawn delay
+**General:** Name, Date, Time, Duration, Description, Image (shown as a clickable **view** link)
+**Squads:** Infantry squads (count), Infantry size, Large squads (`7:2, 9:2` = two squads of 7 and two of 9), Vehicle/heli squads (0 = disabled) and their sizes, Caster slots and Max squads per player (rep mode only)
+**Registration:** Registration start, Reminder, Early-access limits (only once early-access roles are set; squads per role in rep mode only), Role selection (player mode), Caster stream links (rep mode with caster slots)
+**Recurrence:** Recurrence, Next event after (spawn delay, only on recurring events)
+
+Rows are numbered 1..N in display order; rows that have no effect on the event are hidden, so numbers can differ between events.
 
 Each edit shows old → new value with a confirmation step. The event display updates automatically after each change. Edits to date/time, recurrence, duration, or spawn delay are validated — if the next recurrence would fire during the current event (start → end + spawn delay), the edit is rejected with a specific reason.
 
@@ -168,11 +171,11 @@ Squad sizes and counts (including large squads, and max vehicle/heli squads, whi
 
 ### Upgrade note
 
-Existing events and server defaults are converted automatically (server size becomes squad counts, "Don't Waste Slots" is gone). Recurring events that had "Don't Waste Slots" on but no squads above the normal size registered lose their large squads; the organizer re-enters them once in the editor (property 22, e.g. `7:2, 9:2`).
+Existing events and server defaults are converted automatically (server size becomes squad counts, "Don't Waste Slots" is gone). Recurring events that had "Don't Waste Slots" on but no squads above the normal size registered lose their large squads; the organizer re-enters them once in the editor (**Large squads**, e.g. `7:2, 9:2`).
 
 ## Recurring Events
 
-Events can auto-spawn a follow-up when they end. Configured via DM edit properties **Recurrence** (#16), **Duration** (#17), and **Spawn delay** (#18).
+Events can auto-spawn a follow-up when they end. Configured via the DM editor properties **Recurrence**, **Duration**, and **Next event after** (spawn delay).
 
 - **Non-recurring**: event is archived at `start + duration` (summary logged, embed deleted).
 - **Recurring**: embed stays visible as a read-only snapshot until `start + duration + spawn_delay`, then old is archived and new event is posted atomically. Config (name, slot sizes, roles, recurrence, duration, spawn delay) is inherited; runtime state is reset.
