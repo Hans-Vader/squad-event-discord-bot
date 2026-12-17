@@ -1558,7 +1558,7 @@ def format_event_details(event: dict, lang: str = "de",
                 header = f"**{squad_label}** (👥 {filled}/{data.get('size', 0)})"
                 if type_key == "infantry" and roles_enabled and filled > 0 and not _squad_has_sl(data):
                     header += f" ⚠️ {t('embed.no_squad_leader', lang)}"
-                blocks.append(f"{header}:\n{names}\n")
+                blocks.append(f"__{header}:__\n{names}\n")
             else:
                 sq_size = data.get("size", 0)
                 rep = data.get("rep_name")
