@@ -1517,7 +1517,7 @@ def format_event_details(event: dict, lang: str = "de",
         if max_count == 0 and not squad_group and not event.get(f"{type_key}_waitlist"):
             continue
         size_label = "Größe" if lang == "de" else "Size"
-        size_info = f"{size_label}: {size}"
+        size_info = f"{size_label} {size}"
         if type_key == "infantry":
             # With more than one bucket, each size shows (registered/possible).
             options = infantry_size_options(event)
@@ -1526,11 +1526,10 @@ def format_event_details(event: dict, lang: str = "de",
                 for d in squad_group.values():
                     b = infantry_bucket_of(event, d.get("size", size))
                     reg[b] = reg.get(b, 0) + 1
-                size_info = " | ".join(f"({reg.get(sz, 0)}/{reg.get(sz, 0) + left}) {size_label}: {sz}"
+                size_info = " | ".join(f"({reg.get(sz, 0)}/{reg.get(sz, 0) + left}) {size_label} {sz}"
                                        for sz, left in options)
-        # The type header goes into the value as a markdown heading (field names
-        # can't be enlarged); the size info sits below it as small subtext.
-        heading = f"### {t('embed.type_' + type_key, lang)} ({count}/{max_count})\n-# {size_info}"
+        # Upper case sets the type header apart from the bold squad names below.
+        name = f"{t('embed.type_' + type_key, lang)} · {count}/{max_count} · {size_info}".upper()
         blocks = []
         for squad_id, data in squad_group.items():
             if is_player_mode:
@@ -1563,8 +1562,8 @@ def format_event_details(event: dict, lang: str = "de",
                 rep = data.get("rep_name")
                 rep_suffix = f" — {rep}" if rep else ""
                 blocks.append(f"**{data.get('name', squad_id)}** (👥 {sq_size}){rep_suffix}")
-        for value in _chunk_field_blocks([heading] + (blocks or [t("embed.no_entries", lang)])):
-            embed.add_field(name="\u200b", value=value, inline=False)
+        for i, value in enumerate(_chunk_field_blocks(blocks or [t("embed.no_entries", lang)])):
+            embed.add_field(name=name if i == 0 else "\u200b", value=value, inline=False)
 
         # Type waitlist — directly below its registered entries
         wl = event.get(f"{type_key}_waitlist", [])

@@ -192,9 +192,9 @@ class RebalanceOnUnregisterTest(unittest.TestCase):
 
 class LeaderlessWarningEmbedTest(unittest.TestCase):
     def _inf_value(self, embed, lang="de"):
-        label = t("embed.type_infantry", lang)
+        label = t("embed.type_infantry", lang).upper()
         for f in embed.fields:
-            if f.value.startswith("### " + label):
+            if f.name.startswith(label):
                 return f.value
         return None
 
@@ -227,8 +227,8 @@ class LeaderlessWarningEmbedTest(unittest.TestCase):
         squads = {"Vehicle 1": {"type": "vehicle", "size": 2, "members": [
             _m("v1", "Driver", ["Driver"])]}}
         embed = utils.format_event_details(_event(squads), "de")
-        label = t("embed.type_vehicle", "de")
-        veh_val = next((f.value for f in embed.fields if f.value.startswith("### " + label)), None)
+        label = t("embed.type_vehicle", "de").upper()
+        veh_val = next((f.value for f in embed.fields if f.name.startswith(label)), None)
         self.assertIsNotNone(veh_val)
         self.assertNotIn(t("embed.no_squad_leader", "de"), veh_val)
 

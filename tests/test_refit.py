@@ -269,7 +269,7 @@ class EmbedAfterRefitTests(unittest.TestCase):
 
     def test_empty_zero_type_stays_hidden(self):
         ev = _ev(veh=0)
-        self.assertFalse(any("Vehicle" in f.name + f.value for f in utils.format_event_details(
+        self.assertFalse(any("VEHICLE" in f.name for f in utils.format_event_details(
             {**ev, "name": "x", "date": "01.01.2099", "time": "20:00"}, "en").fields))
 
 

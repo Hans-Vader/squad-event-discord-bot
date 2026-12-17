@@ -248,7 +248,7 @@ class FormatRoleSuffixTest(unittest.TestCase):
 class EmbedRenderingTest(unittest.TestCase):
     def _find_field(self, embed, needle):
         for f in embed.fields:
-            if needle in f.name or f.value.startswith("### " + needle):  # squad fields carry their header in the value
+            if needle in f.name:
                 return f
         return None
 
@@ -257,7 +257,7 @@ class EmbedRenderingTest(unittest.TestCase):
         ua = {}
         utils._player_register(event, ua, "u1", "Alice", "infantry")  # no role
         embed = utils.format_event_details(event, "de")
-        squad_field = self._find_field(embed, t("embed.type_infantry", "de"))
+        squad_field = self._find_field(embed, t("embed.type_infantry", "de").upper())
         self.assertIsNotNone(squad_field)
         self.assertIn("Alice", squad_field.value)
         self.assertNotIn("Egal", squad_field.value)
@@ -268,7 +268,7 @@ class EmbedRenderingTest(unittest.TestCase):
         ua = {}
         utils._player_register(event, ua, "u1", "Alice", "infantry", ["Squad Leader"])
         embed = utils.format_event_details(event, "de")
-        squad_field = self._find_field(embed, t("embed.type_infantry", "de"))
+        squad_field = self._find_field(embed, t("embed.type_infantry", "de").upper())
         self.assertIn("**Alice** (Squad Leader)", squad_field.value)
 
     def test_tentative_field_per_type(self):
@@ -304,7 +304,7 @@ class RolesDisabledTest(unittest.TestCase):
 
     def _find_field(self, embed, needle):
         for f in embed.fields:
-            if needle in f.name or f.value.startswith("### " + needle):  # squad fields carry their header in the value
+            if needle in f.name:
                 return f
         return None
 
@@ -314,7 +314,7 @@ class RolesDisabledTest(unittest.TestCase):
         ua = {}
         utils._player_register(event, ua, "u1", "Alice", "infantry", ["Squad Leader"])
         embed = utils.format_event_details(event, "de")
-        field = self._find_field(embed, t("embed.type_infantry", "de"))
+        field = self._find_field(embed, t("embed.type_infantry", "de").upper())
         self.assertIn("Alice", field.value)
         self.assertNotIn("Squad Leader", field.value)
         self.assertNotIn("(", field.value.split("Alice", 1)[1][:3])
@@ -324,7 +324,7 @@ class RolesDisabledTest(unittest.TestCase):
         ua = {}
         utils._player_register(event, ua, "u1", "Alice", "infantry", ["Squad Leader"])
         embed = utils.format_event_details(event, "de")
-        field = self._find_field(embed, t("embed.type_infantry", "de"))
+        field = self._find_field(embed, t("embed.type_infantry", "de").upper())
         self.assertIn("**Alice** (Squad Leader)", field.value)
 
     def test_tentative_role_hidden_when_roles_disabled(self):

@@ -109,18 +109,19 @@ class LargeSquadTests(unittest.TestCase):
         ev = _rep(normal=4, large={9: 2}, name="x", date="01.01.2099", time="20:00")
         _team(ev, "a", 6)
         embed = utils.format_event_details(ev, "en")
-        header = next(f.value for f in embed.fields if f.value.startswith("### ⚔️"))
-        self.assertIn("-# (1/4) Size: 6 | (0/2) Size: 9", header)
-        self.assertIn("(1/6)", header)
+        header = next(f.name for f in embed.fields if f.name.startswith("⚔️"))
+        self.assertEqual(header, "⚔️ INFANTRY · 1/6 · (1/4) SIZE 6 | (0/2) SIZE 9")
 
     def test_long_squad_list_splits_into_fields_under_cap(self):
         ev = _rep(normal=40, name="x", date="01.01.2099", time="20:00")
         for i in range(40):
             _team(ev, f"s{i:02d}" + "x" * 30, 6)
-        values = [f.value for f in utils.format_event_details(ev, "en").fields if f.name == "\u200b"]
-        squad_values = values[:next(i for i, v in enumerate(values[1:], 1) if v.startswith("### "))]
+        fields = utils.format_event_details(ev, "en").fields
+        start = next(i for i, f in enumerate(fields) if f.name.startswith("⚔️ INFANTRY · 40/40"))
+        end = next(i for i, f in enumerate(fields) if f.name.startswith("🛺"))
+        squad_values = [f.value for f in fields[start:end]]
         self.assertGreater(len(squad_values), 1)
-        self.assertTrue(squad_values[0].startswith("### ⚔️ Infantry (40/40)"))
+        self.assertTrue(all(f.name == "\u200b" for f in fields[start + 1:end]))
         self.assertTrue(all(len(v) <= 1024 for v in squad_values))
         joined = "\n".join(squad_values)
         self.assertTrue(all(f"S{i:02d}" in joined for i in range(40)))
